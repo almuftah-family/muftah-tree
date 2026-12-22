@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>شجرة عائلة فردان المفتاح</title>
+<meta name="description" content="شجرة عائلة المفتاح: يسجّل كل رب أسرة اسمه واسم زوجته وأبنائه ويربط نفسه بوالده.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#6b4528">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Reem+Kufi:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a120c);--ink:light-dark(#3a2414,#f1e7dc);--soft:light-dark(#7a6150,#bba493);--band:light-dark(#4a2e1c,#2a1b11);--brn:light-dark(#6b4528,#a9805f);--line:light-dark(#8a6446,#7a5940);--card:light-dark(#f6f1ec,#26190f);--acc:#5fae3c;--accInk:#10200a;--leaf:#9fd4a6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+header{background:var(--bg);color:var(--ink);padding:28px 16px 18px;text-align:center}
+header .wrap{flex-direction:column;align-items:center!important}
+.soil{background:var(--brn);color:#fbefe3;padding:14px 16px}
+.soil .wrap{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.wrap{max-width:1100px;margin:0 auto;padding-inline:16px}
+header .wrap{padding:0;display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+h1{font:700 clamp(44px,9vw,76px)/1.1 "Aref Ruqaa","Reem Kufi",serif;margin:0;color:var(--brn)}
+.verse{font-size:15px;color:var(--soft);max-width:62ch;margin:8px auto 0}
+header p{margin:6px auto 0;max-width:60ch}
+.stats{display:flex;gap:26px}
+.stats b{display:block;font:700 26px/1 "Reem Kufi",sans-serif}
+.stats span{font-size:13px;color:#f0dccb}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+.btn.p{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.nm:focus-visible,.tg:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:16px 0;position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
+.bar input{flex:1 1 220px}
+input,select{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);width:100%}
+#msg{padding:12px 0;color:var(--soft)}
+#msg.err{color:var(--acc);font-weight:600}
+/* tree */
+.tree ul{list-style:none;margin:0;padding:0}
+.tree ul ul{margin-inline-start:22px;padding-inline-start:14px;border-inline-start:3px solid var(--line)}
+.tree li{position:relative;padding:4px 0}
+.tree ul ul>li::before{content:"";position:absolute;inset-inline-start:-14px;top:24px;width:12px;border-top:3px solid var(--line)}
+.row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tg{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;flex:none;font-weight:700;line-height:1}
+.tg.no{visibility:hidden}
+.nm{border:2px solid #0000;background:var(--c,var(--leaf));color:#2b1a0e;padding:5px 14px;border-radius:22px 22px 22px 6px;cursor:pointer;font-weight:600;font-size:17px;text-align:start}
+.nm:hover{border-color:var(--brn)}
+.trunk>.row .nm{background:var(--brn);color:#fff}
+.f>.row .nm{border-radius:22px;font-weight:500}
+.dead{font-size:12px;color:var(--soft)}
+.sp{font-size:13px;color:var(--soft)}
+.ct{font-size:12px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:1px 8px;color:var(--soft)}
+.hit>.row .nm{outline:3px solid #d9572b;outline-offset:2px}
+.empty{padding:40px 16px;text-align:center;border:2px dashed var(--line);border-radius:16px;margin:20px 0}
+.empty h2{font:700 26px "Reem Kufi",sans-serif;margin:0 0 6px}
+.legend{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0 0}
+.legend span{background:var(--c);color:#2b1a0e;border-radius:20px;padding:2px 12px;font-size:13px}
+.chk{display:flex;gap:8px;align-items:center;font-weight:500}.chk input{width:20px;min-height:20px;accent-color:var(--acc)}
+/* sheet */
+dialog{border:0;border-radius:18px;padding:0;width:min(560px,94vw);max-height:90vh;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008}
+.dh{background:var(--brn);color:#fff;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:1}
+.dh h3{margin:0;font:700 22px "Reem Kufi",sans-serif}
+.dh button{background:none;border:0;color:#fff;font-size:26px;width:44px;height:44px;cursor:pointer}
+.db{padding:18px 20px;display:grid;gap:16px}
+label{display:grid;gap:6px;font-weight:600;font-size:15px}
+.hint{font-weight:400;font-size:13px;color:var(--soft)}
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;font-weight:500}
+.opt input{width:20px;min-height:20px;accent-color:var(--acc)}
+.opt:has(input:checked){border-color:var(--acc);background:var(--card)}
+.res{display:grid;gap:4px;max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px}
+.res button{border:0;background:none;text-align:start;padding:8px 10px;border-radius:8px;cursor:pointer;min-height:44px}
+.res button:hover,.res button[aria-pressed=true]{background:var(--card)}
+.res button[aria-pressed=true]{outline:2px solid var(--acc)}
+.res small{display:block;color:var(--soft);font-size:13px}
+.kids{display:grid;gap:8px}
+.kid{display:grid;grid-template-columns:minmax(0,1fr) 92px 44px;gap:8px}
+.wife{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:8px;align-items:center}
+.kx{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.kx select{flex:1 1 160px;width:auto}
+.chk.s{font-size:14px;white-space:nowrap}
+.wife button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}
+.mlab{display:inline-block;font-size:13px;color:var(--soft);font-weight:600;padding:2px 10px;border:1px dashed var(--line);border-radius:20px;margin:4px 0}
+.kid button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}
+.chosen{background:var(--card);border-radius:10px;padding:10px 12px;font-size:15px}
+.acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-start}
+.lin{font:600 18px/1.7 "IBM Plex Sans Arabic",sans-serif;background:var(--card);border-radius:12px;padding:12px 14px}
+.kv{display:grid;gap:4px;font-size:15px}
+.kv span{color:var(--soft)}
+.rq{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:8px}
+.rq b{font-size:17px}
+.rq a{color:var(--brn);font-weight:600}
+.av{width:34px;height:34px;border-radius:50%;object-fit:cover;background:#0002;flex:none;display:block}
+.nm:has(.av){display:inline-flex;align-items:center;gap:8px;padding-inline-start:5px;padding-block:4px}
+.big{width:150px;height:150px;border-radius:50%;object-fit:cover;border:4px solid var(--brn);margin:0 auto;display:block;background:var(--card)}
+.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ph img{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none}
+.kid .ph button,.ph button{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;font-size:14px}
+.gx{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px;align-items:center;font-weight:500}
+.rqp{display:flex;flex-wrap:wrap;gap:12px}
+.rqp figure{margin:0;text-align:center;font-size:13px}.rqp img{width:88px;height:88px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 4px}
+#cropC{width:min(280px,70vw,40vh);aspect-ratio:1;border-radius:50%;margin:0 auto;display:block;cursor:grab;touch-action:none;background:var(--card)}
+#cropZ{padding:0;accent-color:var(--acc)}
+.note{font-size:13px;color:var(--soft);padding:24px 0 40px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script src="config.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>عائلة فردان المفتاح</h1>
+    <p class="verse">﴿يَا أَيُّهَا النَّاسُ إِنَّا خَلَقْنَاكُم مِّن ذَكَرٍ وَأُنثَىٰ وَجَعَلْنَاكُمْ شُعُوبًا وَقَبَائِلَ لِتَعَارَفُوا﴾ — الحجرات ١٣</p>
+    <p>كل رب أسرة يسجّل اسمه واسم زوجته وأبنائه، ويربط نفسه باسم والده الموجود في الشجرة. يظهر التسجيل بعد مراجعة المشرف.</p>
+  </div>
+</header>
+<div class="soil"><div class="wrap">
+  <div class="stats" id="stats"></div>
+  <div class="acts"><button class="btn" id="reqBtn" type="button" hidden>الطلبات</button><button class="btn p" id="addBtn" type="button">سجّل أسرتك</button></div>
+</div></div>
+
+<main class="wrap">
+  <div class="bar">
+    <input id="q" type="search" placeholder="ابحث عن اسم…" aria-label="بحث في الشجرة">
+    <button class="btn sm" id="openAll" type="button">فتح الكل</button>
+    <button class="btn sm" id="closeAll" type="button">طي الكل</button>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div id="msg">جارٍ تحميل الشجرة…</div>
+  <div class="tree" id="tree"></div>
+  <p class="note"><button class="btn sm" type="button" id="admBtn">دخول المشرف</button><br><br>اضغط على أي اسم لعرض نسبه الكامل وإضافة أبنائه أو تعديل بياناته. تضم الشجرة أبناء وبنات عائلة المفتاح، وأبناء البنات أيضًا.</p>
+</main>
+
+<!-- registration -->
+<dialog id="reg">
+  <form id="regForm" method="dialog">
+    <div class="dh"><h3>تسجيل أسرة</h3><button type="button" data-close aria-label="إغلاق">×</button></div>
+    <div class="db">
+      <div class="opts" role="radiogroup" aria-label="مكانك في الشجرة">
+        <label class="opt"><input type="radio" name="mode" id="mExist" value="exist" checked> اسمي موجود في الشجرة (سجّلني والدي)</label>
+        <label class="opt"><input type="radio" name="mode" id="mNew" value="new"> اسمي غير موجود — أضيفه تحت والدي أو والدتي</label>
+        <label class="opt"><input type="radio" name="mode" id="mRoot" value="root"> أنا أصل الشجرة (الجد الأكبر)</label>
+      </div>
+
+      <div id="pickBox">
+        <label><span id="pickLbl">ابحث عن اسمك</span>
+          <input id="pickQ" type="search" placeholder="اكتب جزءًا من الاسم" autocomplete="off">
+        </label>
+        <div class="res" id="pickRes" style="margin-top:8px"></div>
+        <div class="chosen" id="chosen" hidden></div>
+      </div>
+
+      <div id="selfBox" hidden>
+        <div class="kid" style="grid-template-columns:minmax(0,1fr) 110px">
+          <label>اسمك<input id="selfName" autocomplete="off" placeholder="الاسم الأول"></label>
+          <label>الجنس<select id="selfG"><option value="m">ذكر</option><option value="f">أنثى</option></select></label>
+        </div>
+        <label class="chk" style="margin-top:8px"><input type="checkbox" id="selfDead"> متوفى (رحمه الله)</label>
+      </div>
+
+      <div>
+        <div style="font-weight:600;font-size:15px;margin-bottom:6px">صورتك <span class="hint">اختياري — صور الرجال تظهر في الشجرة، وصور النساء تظهر كصورة ظل ولا يراها إلا المشرف</span></div>
+        <div id="headPh"></div>
+      </div>
+
+      <div>
+        <div style="font-weight:600;font-size:15px;margin-bottom:6px">الزوجة / الزوج <span class="hint">اختياري — إن كان له أكثر من زوجة أضف كل واحدة في سطر</span></div>
+        <div class="kids" id="wives"></div>
+        <button class="btn sm" type="button" id="addWife" style="margin-top:8px">+ إضافة زوجة أخرى</button>
+        <input id="spouse" type="hidden">
+      </div>
+
+      <div id="kidsBox">
+        <div style="font-weight:600;font-size:15px;margin-bottom:6px">الأبناء والبنات</div>
+        <div class="hint" id="haveKids" hidden></div>
+        <div class="hint" id="moHint" style="margin-bottom:6px" hidden>له أكثر من زوجة: اختر أم كل ابن من القائمة تحت اسمه.</div>
+        <div class="kids" id="kids"></div>
+        <button class="btn sm" type="button" id="addKid" style="margin-top:8px">+ إضافة ابن / ابنة</button>
+      </div>
+
+      <label>رقم هاتفك <span class="hint">للتواصل معك عند الحاجة — لا يراه أحد غير المشرف</span>
+        <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="مثال: 3xxxxxxx أو ‎+9733xxxxxxx" dir="ltr" style="text-align:right">
+      </label>
+      <div id="regErr" class="hint" style="color:var(--acc);font-weight:600"></div>
+      <div class="acts">
+        <button class="btn p" type="submit" id="save">إرسال</button>
+        <button class="btn" type="button" data-close>إلغاء</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<!-- first-run codes -->
+<dialog id="setup">
+  <form id="setupForm">
+    <div class="dh"><h3>رمز المشرف (مرة واحدة)</h3></div>
+    <div class="db">
+      <p class="hint" style="margin:0">اختر رمز المشرف. لن تُطلب هذه النافذة مرة أخرى، فاحفظ الرمز عندك.</p>
+      <label>رمز المشرف <span class="hint">لك وحدك — ٨ أحرف أو أرقام على الأقل</span><input id="sAdm" type="password" autocomplete="new-password"></label>
+      <label>أعد كتابة رمز المشرف<input id="sAdm2" type="password" autocomplete="new-password"></label>
+      <div id="sErr" class="hint" style="color:var(--acc);font-weight:600"></div>
+      <div class="acts"><button class="btn p" type="submit" id="sGo">حفظ الرمز</button></div>
+    </div>
+  </form>
+</dialog>
+
+<!-- requests -->
+<dialog id="reqs">
+  <div class="dh"><h3>طلبات التسجيل</h3><button type="button" data-close aria-label="إغلاق">×</button></div>
+  <div class="db" id="reqList"></div>
+</dialog>
+
+<!-- admin -->
+<dialog id="adm">
+  <form id="admForm">
+    <div class="dh"><h3>دخول المشرف</h3><button type="button" data-close aria-label="إغلاق">×</button></div>
+    <div class="db">
+      <p class="hint" id="admState" style="margin:0">المشرف يستطيع تعديل الأسماء ونقل الفروع وحذفها وإضافة الأجداد.</p>
+      <label id="admLbl">رمز المشرف<input id="admCode" type="password" autocomplete="off"></label>
+      <div id="admErr" class="hint" style="color:var(--acc);font-weight:600"></div>
+      <div class="acts"><button class="btn p" type="submit" id="admGo">دخول</button><button class="btn" type="button" id="admOut" hidden>خروج من وضع المشرف</button></div>
+    </div>
+  </form>
+</dialog>
+
+<!-- person -->
+<dialog id="per">
+  <div class="dh"><h3 id="pName"></h3><button type="button" data-close aria-label="إغلاق">×</button></div>
+  <div class="db">
+    <img class="big" id="pImg" alt="" hidden>
+    <div class="lin" id="pLin"></div>
+    <div class="kv" id="pKv"></div>
+    <div id="pEdit" hidden>
+      <div class="db" style="padding:0">
+        <label>الاسم<input id="eName" autocomplete="off"></label>
+        <label>الوالد <span class="hint">غيّره لنقل هذا الشخص وكل ذريته إلى فرع آخر</span><select id="ePar"></select></label>
+        <label>الجنس<select id="eG"><option value="m">ذكر</option><option value="f">أنثى</option></select></label>
+        <div><div style="font-weight:600;font-size:15px;margin-bottom:6px">الزوجة / الزوج</div>
+          <div class="kids" id="eWives"></div>
+          <button class="btn sm" type="button" id="eAddWife" style="margin-top:8px">+ إضافة زوجة أخرى</button></div>
+        <label>الأم <span class="hint">من زوجات الوالد</span><input id="eMo" list="eMoList" autocomplete="off"><datalist id="eMoList"></datalist></label>
+        <label class="chk"><input type="checkbox" id="eDead"> متوفى (رحمه الله)</label>
+        <div class="acts"><button class="btn p" type="button" id="eSave">حفظ التعديل</button><button class="btn" type="button" id="eCancel">إلغاء</button></div>
+      </div>
+    </div>
+    <div id="pUp" hidden>
+      <div class="db" style="padding:0">
+        <label>اسم والد <span id="upWho"></span> <span class="hint">يصبح هو أصل الشجرة، ويمكن بعدها تسجيل إخوة <span id="upWho2"></span> وأبناء عمومته تحته</span><input id="upName" autocomplete="off"></label>
+        <div class="acts"><button class="btn p" type="button" id="upSave">إضافة الوالد</button><button class="btn" type="button" id="upCancel">إلغاء</button></div>
+      </div>
+    </div>
+    <div id="pPhoto" hidden>
+      <div class="db" style="padding:0">
+        <img class="big" id="phPrev" alt="الصورة الجديدة">
+        <label id="phPhoneL">رقم هاتفك <span class="hint" id="phHint"></span>
+          <input id="phPhone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" style="text-align:right"></label>
+        <div class="acts"><button class="btn p" type="button" id="phSend">إرسال</button><button class="btn" type="button" id="phCancel">إلغاء</button></div>
+      </div>
+    </div>
+    <div id="pErr" class="hint" style="color:var(--acc);font-weight:600"></div>
+    <div class="acts" id="pActs">
+      <button class="btn p" type="button" id="pAdd">أضف أبناء / زوجة</button>
+      <button class="btn" type="button" id="pPhBtn">إضافة صورة</button>
+      <button class="btn" type="button" id="pPhDel">حذف الصورة</button>
+      <button class="btn" type="button" id="pEditBtn">تعديل</button>
+      <button class="btn" type="button" id="pUpBtn">إضافة والده (جد أعلى)</button>
+      <button class="btn" type="button" id="pDel">حذف</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- photo crop -->
+<dialog id="crop" style="width:min(380px,94vw)">
+  <div class="dh"><h3>ضبط الصورة</h3><button type="button" data-close aria-label="إغلاق">×</button></div>
+  <div class="db">
+    <canvas id="cropC" width="320" height="320" aria-label="معاينة الصورة"></canvas>
+    <div class="hint" style="text-align:center">حرّك الصورة بإصبعك حتى يظهر الوجه داخل الدائرة</div>
+    <label>تكبير<input id="cropZ" type="range" min="1" max="4" step="0.01" value="1"></label>
+    <div class="acts"><button class="btn p" type="button" id="cropOk">اعتماد الصورة</button><button class="btn" type="button" data-close>إلغاء</button></div>
+  </div>
+</dialog>
+<input type="file" id="phFile" accept="image/*" hidden>
+
+<script>
+{
+const $ = i => document.getElementById(i);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s || '').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim().toLowerCase();
+
+const PAL = ['#7cc24a','#9fd4a6','#f2e49c','#cfc79b','#d8c055','#f3f0b8','#b8d46c','#8fcfc0','#e8c9a0','#c5dba0'];
+const MALE_LINE = false; // أبناء البنات يُضافون أيضًا
+let colorOf = {}, trunk = new Set(), branches = [];
+let people = {}, kidsOf = {}, open = new Set(), firstLoad = true, loaded = false;
+
+/* ---------- Supabase ---------- */
+const C = window.TREE_CONFIG || {};
+const H = { apikey: C.key, 'Content-Type': 'application/json', ...(String(C.key).startsWith('eyJ') ? { Authorization: 'Bearer ' + C.key } : {}) };
+const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} } };
+let admin = store.get('tree-admin');
+const ERR = {
+  bad_code: 'رمز العائلة غير صحيح.', bad_admin: 'هذه العملية تحتاج رمز المشرف.', duplicate: 'هذا الاسم مسجّل مسبقًا تحت الوالد نفسه — اختر «اسمي موجود في الشجرة».',
+  bad_parent: 'اختر والدًا أو والدة موجودًا في الشجرة.', name_required: 'اكتب الاسم.', not_found: 'لم يعد هذا الاسم موجودًا — حدّث الصفحة.',
+  already_set: 'تم تعيين الرمزين مسبقًا.', weak_codes: 'رمز المشرف ٨ أحرف أو أرقام على الأقل.',
+  bad_photo: 'تعذّر قبول هذه الصورة، جرّب صورة أخرى.', bad_phone: 'رقم الهاتف غير صحيح.', too_many_requests: 'وصلت طلبات كثيرة من هذا الرقم — انتظر مراجعة المشرف.', too_long: 'النص طويل جدًا.',
+  has_kids: 'لا يمكن حذف شخص له أبناء.', cycle: 'لا يمكن ربط شخص تحت أحد أحفاده.', not_root: 'هذا الشخص له والد مسجّل.', too_many: 'عدد الأبناء كبير جدًا في مرة واحدة.'
+};
+async function rpc(fn, args) {
+  const r = await fetch(`${C.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: H, body: JSON.stringify(args) });
+  const t = await r.text();
+  if (!r.ok) { let m = ''; try { m = JSON.parse(t).message || ''; } catch {} throw new Error(ERR[m] || 'تعذّر الحفظ، حاول مرة أخرى.'); }
+  return t ? JSON.parse(t) : null;
+}
+async function load() {
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const r = await fetch(`${C.url}/rest/v1/people?select=id,name,g,parent,spouse,dead,ts,mother,photo&order=ts.asc,id.asc`, { headers: { ...H, Range: `${from}-${from + 999}`, 'Range-Unit': 'items' } });
+    if (!r.ok) throw new Error('load');
+    const rows = await r.json(); all.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  const next = {};
+  for (const p of all) next[p.id] = { ...p, parent: p.parent || '', ts: Number(p.ts) };
+  people = next; loaded = true; $('msg').className = '';
+  render();
+  if ($('reg').open) pickList();
+}
+const refresh = () => load().catch(() => { $('msg').className = 'err'; $('msg').textContent = 'تعذّر تحميل الشجرة — تأكد من اتصالك بالإنترنت.'; });
+
+/* ---------- photos ---------- */
+const okImg = s => /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(s || '') ? s : '';
+const imgs = {}, busy = new Set();           // imgs[id] = { v: نسخة, src }
+const imgOf = p => p && p.photo && imgs[p.id]?.v === p.photo ? imgs[p.id].src : '';
+const canSee = p => !!p && !!p.photo && (p.g !== 'f' || !!admin);   // صور النساء للمشرف فقط
+const SHADOW = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#e6d8ca"/><path d="M50 14c-17 0-27 13-27 30 0 13-3 22-9 30-3 5-5 14-5 26h82c0-12-2-21-5-26-6-8-9-17-9-30 0-17-10-30-27-30z" fill="#6b4528"/><ellipse cx="50" cy="42" rx="15" ry="19" fill="#a98a72"/></svg>');
+const shaded = p => !!p && !!p.photo && !canSee(p);   // للزوار: ظل بدل صورة المرأة
+const avatar = p => shaded(p) ? `<img class="av" alt="" src="${SHADOW}">` : canSee(p) ? `<img class="av" alt="" data-ph="${esc(p.id)}"${imgOf(p) ? ` src="${imgOf(p)}"` : ''}>` : '';
+const cacheKey = p => `${location.origin}/__tree-photo/${p.id}/${p.photo}`;
+async function loadPhotos() {
+  const ids = [...new Set([...document.querySelectorAll('[data-ph]')].map(e => e.dataset.ph))];
+  let need = ids.map(i => people[i]).filter(p => canSee(p) && !imgOf(p) && !busy.has(p.id));
+  if (!need.length) return;
+  need.forEach(p => busy.add(p.id));
+  const put = (p, src) => {
+    if (!(src = okImg(src))) return;
+    imgs[p.id] = { v: p.photo, src };
+    document.querySelectorAll(`[data-ph="${p.id}"]`).forEach(e => { e.src = src; });
+  };
+  const all = need;
+  try {
+    let box = null; try { box = await caches.open('tree-photos'); } catch {}
+    if (box) {
+      const hit = await Promise.all(need.map(async p => { if (p.g === 'f') return false; const r = await box.match(cacheKey(p)).catch(() => null); if (r) put(p, await r.text()); return !!r; }));
+      need = need.filter((p, i) => !hit[i]);
+    }
+    for (let i = 0; i < need.length; i += 40) {
+      const part = need.slice(i, i + 40);
+      let rows;
+      if (part.some(p => p.g === 'f')) rows = await rpc('tree_admin_photos', { p_code: admin, p_ids: part.map(p => p.id) }) || [];
+      else {
+        const r = await fetch(`${C.url}/rest/v1/people_photos?select=person_id,img&person_id=in.(${part.map(p => p.id).join(',')})`, { headers: H });
+        if (!r.ok) break;
+        rows = await r.json();
+      }
+      const got = Object.fromEntries(rows.map(x => [x.person_id, x.img]));
+      for (const p of part) if (got[p.id]) { put(p, got[p.id]); if (box && p.g !== 'f') box.put(cacheKey(p), new Response(got[p.id])).catch(() => {}); }
+    }
+  } catch {} finally { all.forEach(p => busy.delete(p.id)); }
+}
+/* اختيار صورة ثم قصّها: ترجع صورة JPEG صغيرة أو '' */
+let cropDone = null, cr = null;
+function pickPhoto() {
+  return new Promise(res => { cropDone = res; $('phFile').value = ''; $('phFile').click(); });
+}
+function cropDraw() {
+  const S = 320, k = cr.base * Number($('cropZ').value), w = cr.im.naturalWidth * k, h = cr.im.naturalHeight * k;
+  cr.x = Math.min(w / 2 - S / 2, Math.max(S / 2 - w / 2, cr.x)); cr.y = Math.min(h / 2 - S / 2, Math.max(S / 2 - h / 2, cr.y));
+  const c = $('cropC').getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, S, S); c.imageSmoothingQuality = 'high';
+  c.drawImage(cr.im, S / 2 - w / 2 + cr.x, S / 2 - h / 2 + cr.y, w, h);
+}
+$('phFile').addEventListener('change', () => {
+  const f = $('phFile').files[0]; if (!f) return;
+  const im = new Image(), u = URL.createObjectURL(f);
+  im.onload = () => {
+    cr = { im, base: 320 / Math.min(im.naturalWidth, im.naturalHeight), x: 0, y: 0 };
+    $('cropZ').value = 1; cropDraw(); $('crop').showModal(); URL.revokeObjectURL(u);
+  };
+  im.onerror = () => { URL.revokeObjectURL(u); alert('تعذّر فتح هذه الصورة. جرّب صورة أخرى بصيغة JPG أو PNG.'); };
+  im.src = u;
+});
+$('cropZ').addEventListener('input', e => { const z = Number(e.target.value), o = cr.z || 1; cr.x *= z / o; cr.y *= z / o; cr.z = z; cropDraw(); });
+{
+  let at = null; const c = $('cropC');
+  c.addEventListener('pointerdown', e => { at = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => { if (!at) return; const k = 320 / c.clientWidth; cr.x += (e.clientX - at[0]) * k; cr.y += (e.clientY - at[1]) * k; at = [e.clientX, e.clientY]; cropDraw(); });
+  ['pointerup', 'pointercancel'].forEach(t => c.addEventListener(t, () => { at = null; }));
+}
+$('cropOk').addEventListener('click', () => {
+  let q = .85, out; do { out = $('cropC').toDataURL('image/jpeg', q); q -= .1; } while (out.length > 58000 && q > .2);
+  $('crop').close(); cropDone?.(out); cropDone = null;
+});
+/* زر صورة صغير داخل النماذج */
+function photoField(box, label) {
+  box.classList.add('ph'); box.dataset.img = '';
+  const draw = () => {
+    box.innerHTML = box.dataset.img ? `<img alt="الصورة المختارة" src="${okImg(box.dataset.img)}"><button type="button" data-pk>تغيير</button><button type="button" data-rm>إزالة الصورة</button>` : `<button type="button" data-pk>${label}</button>`;
+  };
+  box.onclick = async e => {
+    if (e.target.closest('[data-rm]')) { box.dataset.img = ''; draw(); }
+    else if (e.target.closest('[data-pk]')) { box.dataset.img = await pickPhoto(); draw(); }
+  };
+  draw();
+}
+
+/* ---------- data ---------- */
+function index() {
+  kidsOf = {};
+  for (const p of Object.values(people)) {
+    const k = p.parent && people[p.parent] ? p.parent : '';
+    (kidsOf[k] ||= []).push(p);
+  }
+  for (const k in kidsOf) kidsOf[k].sort((a, b) => (a.order ?? a.ts ?? 0) - (b.order ?? b.ts ?? 0));
+}
+function paint() {
+  colorOf = {}; trunk = new Set(); branches = [];
+  const roots = kidsOf[''] || [];
+  if (roots.length !== 1) { roots.forEach((r, i) => { branches.push(r); spread(r.id, PAL[i % PAL.length]); }); return; }
+  let t = roots[0];
+  while (t) { trunk.add(t.id); const k = kidsOf[t.id] || []; if (k.length === 1) t = k[0]; else break; }
+  const stems = kidsOf[t.id] || [];
+  stems.forEach(s => trunk.add(s.id));
+  let i = 0;
+  for (const s of stems) for (const b of (kidsOf[s.id] || [])) { branches.push(b); spread(b.id, PAL[i++ % PAL.length]); }
+}
+function spread(id, c) { colorOf[id] = c; (kidsOf[id] || []).forEach(k => spread(k.id, c)); }
+const desc = id => (kidsOf[id] || []).reduce((n, c) => n + 1 + desc(c.id), 0);
+function chain(id) {
+  const out = []; let p = people[id], guard = 0;
+  while (p && guard++ < 60) { out.push(p); p = people[p.parent]; }
+  return out;
+}
+function lineage(id) {
+  const c = chain(id);
+  return c.map((p, i) => {
+    if (i === 0) return p.name;
+    const child = c[i - 1];   // p هو والد/والدة child
+    const link = p.g === 'f' ? (child.g === 'f' ? ' ابنة ' : ' ابن ') : (child.g === 'f' ? ' بنت ' : ' بن ');
+    return link + p.name;
+  }).join('');
+}
+function depth() {
+  let m = 0;
+  const walk = (id, d) => { m = Math.max(m, d); (kidsOf[id] || []).forEach(c => walk(c.id, d + 1)); };
+  (kidsOf[''] || []).forEach(r => walk(r.id, 1));
+  return m;
+}
+
+/* ---------- render tree ---------- */
+function render() {
+  index(); paint();
+  const all = Object.values(people);
+  const fams = all.filter(p => (kidsOf[p.id] || []).length || p.spouse).length;
+  $('stats').innerHTML = [[all.length, 'فرد'], [fams, 'أسرة'], [depth(), 'جيل']].map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join('');
+  const q = norm($('q').value);
+  const hits = new Set();
+  if (q) for (const p of all) if (norm(p.name).includes(q) || norm(p.spouse).includes(q)) {
+    hits.add(p.id); chain(p.id).slice(1).forEach(a => open.add(a.id));
+  }
+  if (firstLoad && all.length) { firstLoad = false; trunk.forEach(id => open.add(id)); (kidsOf[''] || []).forEach(r => open.add(r.id)); }
+  const node = p => {
+    const ks = kidsOf[p.id] || [], o = open.has(p.id);
+    return `<li class="${p.g === 'f' ? 'f' : ''} ${trunk.has(p.id) ? 'trunk' : ''} ${hits.has(p.id) ? 'hit' : ''}" style="--c:${colorOf[p.id] || 'var(--leaf)'}"><div class="row">
+      <button class="tg ${ks.length ? '' : 'no'}" data-t="${esc(p.id)}" aria-expanded="${o}" aria-label="فتح أو طي فرع ${esc(p.name)}">${o ? '−' : '+'}</button>
+      <button class="nm" data-p="${esc(p.id)}">${avatar(p)}${esc(p.name)}</button>
+      ${p.dead ? `<span class="dead">${p.g === 'f' ? 'رحمها الله' : 'رحمه الله'}</span>` : ''}
+      ${p.spouse ? `<span class="sp">${p.g === 'f' ? 'زوجها' : 'زوجته'}: ${esc(p.spouse)}</span>` : ''}
+      ${ks.length ? `<span class="ct">${desc(p.id)} من الذرية</span>` : ''}
+    </div>${ks.length && o ? `<ul>${groups(p, ks)}</ul>` : ''}</li>`;
+  };
+  const groups = (p, ks) => {
+    const ms = [...new Set(ks.map(k => k.mother || ''))];
+    if (ms.length < 2 || !ms.some(Boolean)) return ks.map(node).join('');
+    const rel = p.g === 'f' ? 'من زوجها' : 'من زوجته';
+    return ms.map(m => `<li><span class="mlab">${m ? `${rel} ${esc(m)}` : 'الأم غير محددة'}</span><ul>${ks.filter(k => (k.mother || '') === m).map(node).join('')}</ul></li>`).join('');
+  };
+  const roots = kidsOf[''] || [];
+  $('tree').innerHTML = roots.length ? `<ul>${roots.map(node).join('')}</ul>` :
+    (loaded ? `<div class="empty"><h2>الشجرة فارغة</h2><p>ابدأ بتسجيل الجد الأكبر، ثم يضيف كل رب أسرة نفسه تحت والده.</p><button class="btn p" type="button" id="startRoot">ابدأ الشجرة</button></div>` : '');
+  $('legend').innerHTML = branches.length > 1 ? branches.map(b => `<span style="--c:${colorOf[b.id]}">أبناء ${esc(b.name)} ${esc(people[b.parent]?.name || '')}</span>`).join('') : '';
+  if (q) $('msg').textContent = hits.size ? `${hits.size} نتيجة` : 'لا توجد نتائج';
+  else if (loaded) $('msg').textContent = '';
+  loadPhotos();
+}
+
+$('tree').addEventListener('click', e => {
+  const t = e.target.closest('[data-t]'), n = e.target.closest('[data-p]');
+  if (t) { const id = t.dataset.t; open.has(id) ? open.delete(id) : open.add(id); render(); }
+  else if (n) showPerson(n.dataset.p);
+  else if (e.target.id === 'startRoot') openReg('root');
+});
+$('q').addEventListener('input', render);
+$('openAll').addEventListener('click', () => { Object.keys(people).forEach(id => open.add(id)); render(); });
+$('closeAll').addEventListener('click', () => { open.clear(); render(); });
+
+/* ---------- dialogs ---------- */
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+
+let picked = '', curP = '';
+function mode() { return document.querySelector('input[name=mode]:checked').value; }
+
+function kidRow(name = '', g = 'm') {
+  const d = document.createElement('div'); d.className = 'kid';
+  d.innerHTML = `<input aria-label="اسم الابن أو الابنة" placeholder="الاسم" autocomplete="off"><select aria-label="الجنس"><option value="m">ابن</option><option value="f">ابنة</option></select><button type="button" aria-label="حذف">×</button><div class="kx"><select class="mo" aria-label="الأم" hidden></select><label class="chk s"><input type="checkbox" class="kd"> متوفى</label><div class="kp"></div></div>`;
+  photoField(d.querySelector('.kp'), '+ صورة');
+  d.querySelector('input').value = name; d.querySelector('select').value = g;
+  d.querySelector('button').addEventListener('click', () => d.remove());
+  $('kids').append(d); syncWives();
+}
+/* الزوجات */
+const RIP = /\s*\(رحم(?:ه|ها) الله\)\s*$/;
+const bare = n => String(n || '').replace(RIP, '').trim();
+const splitSp = str => String(str || '').split(/\s*[،,]\s*/).filter(Boolean);
+const wifeNames = () => [...$('wives').querySelectorAll('.wife')].map(d => d.querySelector('input').value.trim()).filter(Boolean);
+const wivesStr = box => [...box.querySelectorAll('.wife')].map(d => { const n = d.querySelector('input').value.trim(); return n && (d.querySelector('[type=checkbox]').checked ? n + ' (رحمها الله)' : n); }).filter(Boolean).join('، ');
+function wifeRow(v = '') {
+  const d = document.createElement('div'); d.className = 'wife';
+  d.innerHTML = `<input aria-label="اسم الزوجة" placeholder="الاسم" autocomplete="off"><label class="chk s"><input type="checkbox" class="wd"> متوفاة</label><button type="button" aria-label="حذف">×</button>`;
+  d.querySelector('input').value = bare(v); d.querySelector('.wd').checked = RIP.test(v);
+  d.querySelector('input').addEventListener('input', syncWives);
+  d.querySelector('button').addEventListener('click', () => { d.remove(); if (!$('wives').children.length) wifeRow(); syncWives(); });
+  $('wives').append(d);
+}
+function setWives(str) {
+  $('wives').innerHTML = '';
+  const list = splitSp(str);
+  (list.length ? list : ['']).forEach(wifeRow); syncWives();
+}
+function syncWives() {
+  const ws = wifeNames(); $('spouse').value = wivesStr($('wives'));
+  const many = ws.length > 1;
+  for (const sel of $('kids').querySelectorAll('select.mo')) {
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">— اختر الأم —</option>' + ws.map(w => `<option>${esc(w)}</option>`).join('');
+    sel.value = ws.includes(cur) ? cur : '';
+    sel.hidden = !many;
+  }
+  $('moHint').hidden = !many;
+}
+function eWifeRow(v = '') {
+  const d = document.createElement('div'); d.className = 'wife';
+  d.innerHTML = `<input aria-label="اسم الزوجة" placeholder="الاسم" autocomplete="off"><label class="chk s"><input type="checkbox"> متوفاة</label><button type="button" aria-label="حذف">×</button>`;
+  d.querySelector('input').value = bare(v); d.querySelector('[type=checkbox]').checked = RIP.test(v);
+  d.querySelector('button').addEventListener('click', () => { d.remove(); if (!$('eWives').children.length) eWifeRow(); });
+  $('eWives').append(d);
+}
+function eSetWives(str) { $('eWives').innerHTML = ''; const l = splitSp(str); (l.length ? l : ['']).forEach(eWifeRow); }
+$('eAddWife').addEventListener('click', () => { eWifeRow(); $('eWives').lastElementChild.querySelector('input').focus(); });
+$('addWife').addEventListener('click', () => { wifeRow(); $('wives').lastElementChild.querySelector('input').focus(); });
+$('addKid').addEventListener('click', () => { kidRow(); $('kids').lastElementChild.querySelector('input').focus(); });
+
+function syncMode() {
+  $('mRoot').closest('label').hidden = !!Object.keys(people).length && !admin;
+  const m = mode();
+  $('pickBox').hidden = m === 'root';
+  $('selfBox').hidden = m === 'exist';
+  $('pickLbl').textContent = m === 'exist' ? 'ابحث عن اسمك في الشجرة' : 'ابحث عن اسم والدك أو والدتك';
+  $('kidsBox').hidden = false;
+  picked = ''; $('chosen').hidden = true; $('haveKids').hidden = true; $('pickQ').value = '';
+  pickList();
+}
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', syncMode));
+
+function pickList() {
+  const q = norm($('pickQ').value);
+  let list = Object.values(people);
+  if (MALE_LINE && mode() === 'new') list = list.filter(p => p.g !== 'f');
+  if (q) list = list.filter(p => norm(p.name).includes(q) || norm(lineage(p.id)).includes(q));
+  list = list.slice(0, 40);
+  $('pickRes').innerHTML = list.length ? list.map(p => `<button type="button" data-k="${esc(p.id)}" aria-pressed="${p.id === picked}">${esc(p.name)}<small>${esc(lineage(p.id))}</small></button>`).join('')
+    : `<div class="hint" style="padding:8px">${Object.keys(people).length ? 'لا يوجد اسم مطابق' : 'الشجرة فارغة — اختر «أنا أصل الشجرة»'}</div>`;
+}
+$('pickQ').addEventListener('input', pickList);
+$('pickRes').addEventListener('click', e => {
+  const b = e.target.closest('[data-k]'); if (!b) return;
+  choose(b.dataset.k);
+});
+function choose(id) {
+  picked = id; const p = people[id];
+  $('chosen').hidden = false;
+  $('chosen').textContent = (mode() === 'exist' ? 'أنت: ' : 'تحت: ') + lineage(id);
+  $('kidsBox').hidden = MALE_LINE && mode() === 'exist' && p.g === 'f';
+  if (mode() === 'exist') {
+    if (p.spouse && !wifeNames().length) setWives(p.spouse);
+    const ks = kidsOf[id] || [];
+    $('haveKids').hidden = !ks.length;
+    $('haveKids').textContent = ks.length ? 'مسجّلون مسبقًا: ' + ks.map(k => k.name).join('، ') + ' — أضف فقط من لم يُسجّل.' : '';
+  }
+  pickList();
+}
+
+function openReg(m = 'exist', id = '') {
+  $('regForm').reset(); $('kids').innerHTML = ''; $('regErr').textContent = '';
+  $(m === 'exist' ? 'mExist' : m === 'new' ? 'mNew' : 'mRoot').checked = true;
+  $('phone').value = store.get('tree-phone');
+  $('save').textContent = admin ? 'حفظ في الشجرة' : 'إرسال للمراجعة';
+  photoField($('headPh'), '+ إضافة صورة');
+  setWives(''); syncMode(); kidRow(); kidRow();
+  if (id) choose(id);
+  $('reg').showModal();
+}
+$('addBtn').addEventListener('click', () => openReg(Object.keys(people).length ? 'exist' : 'root'));
+
+
+$('regForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = t => { $('regErr').textContent = t; };
+  const phone = $('phone').value.trim();
+  if (!admin && phone.replace(/\D/g, '').length < 8) return err('اكتب رقم هاتفك.');
+  const m = mode(), sp = $('spouse').value.trim();
+  syncWives();
+  const many = wifeNames().length > 1;
+  const kids = [...$('kids').children].map(d => ({ name: d.querySelector('input').value.trim(), g: d.querySelector('select').value, mother: many ? d.querySelector('select.mo').value : (wifeNames()[0] || ''), dead: d.querySelector('.kd').checked, photo: d.querySelector('.kp').dataset.img })).filter(k => k.name);
+  if (many && kids.some(k => !k.mother)) return err('اختر أم كل ابن من القائمة تحت اسمه.');
+  const pl = { head: null, name: null, g: 'm', parent: null, spouse: sp, dead: false, photo: $('headPh').dataset.img, kids };
+  if (m === 'exist') {
+    if (!picked) return err('اختر اسمك من القائمة.');
+    pl.head = picked;
+  } else {
+    const name = $('selfName').value.trim();
+    if (!name) return err('اكتب اسمك.');
+    if (m === 'new' && !picked) return err('اختر اسم والدك أو والدتك من القائمة.');
+    const dup = (kidsOf[m === 'new' ? picked : ''] || []).find(k => norm(k.name) === norm(name));
+    if (dup) return err(`الاسم «${name}» موجود مسبقًا في هذا الموضع — اختر «اسمي موجود في الشجرة».`);
+    Object.assign(pl, { name, g: $('selfG').value, parent: m === 'new' ? picked : null, dead: $('selfDead').checked });
+  }
+  $('save').disabled = true; err('جارٍ الإرسال…');
+  try {
+    if (admin) {
+      const id = await rpc('tree_admin_add', { p_code: admin, p_phone: phone, p_payload: pl });
+      open.add(id); chain(pl.parent || pl.head || '').forEach(a => open.add(a.id));
+      await refresh(); loadAdmin();
+      $('msg').textContent = 'تمت الإضافة إلى الشجرة.';
+    } else {
+      await rpc('tree_submit', { p_phone: phone, p_payload: pl });
+      store.set('tree-phone', phone);
+      $('msg').textContent = 'وصل طلبك، شكرًا لك. سيظهر في الشجرة بعد مراجعة المشرف.';
+    }
+    $('msg').className = ''; $('reg').close(); $('msg').scrollIntoView({ block: 'center' });
+  } catch (x) { err(x.message); }
+  finally { $('save').disabled = false; }
+});
+
+/* admin: requests + contacts */
+let reqs = [], phones = {};
+const wa = d => `https://wa.me/${encodeURIComponent(d)}`;
+function describe(p) {
+  if (p.only_photo) return [['صورة لـ', people[p.head] ? lineage(p.head) : 'شخص لم يعد موجودًا']];
+  const kids = (p.kids || []).filter(k => k.name).map(k => (k.mother && /،/.test(p.spouse || '') ? `${k.name} (أمه ${k.mother})` : k.name) + (k.dead ? ' — متوفى' : ''));
+  const who = p.head ? (people[p.head] ? lineage(p.head) : 'شخص لم يعد موجودًا')
+    : `${p.name || ''}${p.parent ? (p.g === 'f' ? ' بنت ' : ' بن ') + (people[p.parent] ? lineage(p.parent) : '؟') : ' (أصل جديد)'}`;
+  return [[p.head ? 'موجود' : 'جديد', who], ['الزوجة/الزوج', p.spouse], ['الأبناء', kids.join('، ')], ['', p.dead ? 'متوفى' : '']].filter(r => r[1]);
+}
+/* تصحيح الجنس قبل الموافقة: gfix[طلب] = { self: 'f', 0: 'm' } */
+const gfix = {};
+const oldKid = (p, k) => p.head ? (kidsOf[p.head] || []).find(x => norm(x.name) === norm(k.name)) : null;   // ابن مسجّل من قبل
+function fixed(r) {
+  const f = gfix[r.id]; if (!f) return r.payload;
+  return { ...r.payload, g: f.self || r.payload.g, kids: (r.payload.kids || []).map((k, i) => f[i] ? { ...k, g: f[i] } : k) };
+}
+function reqGenders(p) {
+  if (p.only_photo) return '';
+  const l = [...(p.head ? [] : [['self', p.name, p.g]]), ...(p.kids || []).map((k, i) => [i, k.name, k.g, oldKid(p, k)]).filter(x => x[1] && !x[3])];
+  return l.length ? `<div class="kids"><div class="hint">تأكد من الجنس وصحّحه هنا قبل الموافقة:</div>${l.map(([i, n, g]) => `<label class="gx"><span>${esc(n)}</span><select data-g="${i}"><option value="m"${g === 'f' ? '' : ' selected'}>ذكر</option><option value="f"${g === 'f' ? ' selected' : ''}>أنثى</option></select></label>`).join('')}</div>` : '';
+}
+function reqPhotos(p) {
+  const own = g => g === 'f' ? ' (لك فقط)' : '';
+  const l = [[p.photo, (p.only_photo ? 'الصورة الجديدة' : (p.head ? people[p.head]?.name : p.name)) + own(p.head ? people[p.head]?.g : p.g)], ...(p.kids || []).map(k => [k.photo, k.name + own((oldKid(p, k) || k).g)])].filter(x => okImg(x[0]));
+  if (p.only_photo && people[p.head]?.photo) l.push([imgOf(people[p.head]), 'الحالية', p.head]);
+  return l.length ? `<div class="rqp">${l.map(([s, n, id]) => `<figure><img alt="" src="${s}"${id ? ` data-ph="${esc(id)}"` : ''}>${esc(n)}</figure>`).join('')}</div>` : '';
+}
+function drawReqs() {
+  $('reqBtn').hidden = !admin;
+  $('reqBtn').textContent = reqs.length ? `الطلبات (${reqs.length})` : 'الطلبات';
+  $('reqList').innerHTML = reqs.length ? reqs.map(r => `<div class="rq" data-r="${esc(r.id)}">
+    ${describe(fixed(r)).map(([k, v]) => `<div>${k ? `<span class="hint">${esc(k)}: </span>` : ''}${k === 'جديد' || k === 'موجود' || k === 'صورة لـ' ? `<b>${esc(v)}</b>` : esc(v)}</div>`).join('')}${reqPhotos(fixed(r))}${reqGenders(fixed(r))}
+    <div class="hint">الهاتف: <a href="${wa(r.phone)}" target="_blank" rel="noopener" dir="ltr">+${esc(r.phone)}</a> · ${esc(new Date(r.created_at).toLocaleString('ar'))}</div>
+    <div class="acts"><button class="btn p sm" data-ok type="button">موافقة</button><button class="btn sm" data-no type="button">رفض</button></div>
+    <div class="hint" data-e style="color:var(--acc);font-weight:600"></div></div>`).join('') : '<p class="hint">لا توجد طلبات جديدة.</p>';
+  loadPhotos();
+}
+let seen = '';
+async function loadAdmin(light) {
+  if (!admin) { reqs = []; phones = {}; seen = ''; drawReqs(); return; }
+  try {
+    const sig = await rpc('tree_admin_pending', { p_code: admin });
+    if (light === true && sig === seen) return;
+    seen = sig;
+    reqs = await rpc('tree_admin_requests', { p_code: admin }) || [];
+    phones = Object.fromEntries((await rpc('tree_admin_contacts', { p_code: admin }) || []).map(c => [c.person_id, c.phone]));
+  } catch (x) { if (/المشرف/.test(x.message)) { admin = ''; store.set('tree-admin', ''); admUI(); render(); } }
+  drawReqs();
+}
+$('reqBtn').addEventListener('click', () => { drawReqs(); $('reqs').showModal(); loadAdmin(); });
+$('reqList').addEventListener('change', e => {
+  const sel = e.target.closest('[data-g]'), card = e.target.closest('[data-r]'); if (!sel || !card) return;
+  const i = sel.dataset.g; (gfix[card.dataset.r] ||= {})[i] = sel.value; drawReqs();
+  $('reqList').querySelector(`[data-r="${card.dataset.r}"] [data-g="${i}"]`)?.focus();
+});
+$('reqList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-ok],[data-no]'), card = e.target.closest('[data-r]'); if (!b || !card) return;
+  const id = card.dataset.r; b.disabled = true;
+  try {
+    if (b.hasAttribute('data-ok')) { const pid = await rpc('tree_admin_approve', { p_code: admin, p_id: id, ...(gfix[id] ? { p_payload: fixed(reqs.find(r => r.id === id)) } : {}) }); open.add(pid); chain(pid).forEach(a => open.add(a.id)); }
+    else { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'تأكيد الرفض'; b.disabled = false; return; } await rpc('tree_admin_reject', { p_code: admin, p_id: id }); }
+    await refresh(); await loadAdmin();
+  } catch (x) { card.querySelector('[data-e]').textContent = x.message; b.disabled = false; }
+});
+
+/* person sheet */
+function showPerson(id) {
+  const p = people[id]; if (!p) return;
+  curP = id; $('pErr').textContent = ''; $('pEdit').hidden = true; $('pUp').hidden = true; $('pPhoto').hidden = true; $('pActs').hidden = false;
+  $('pImg').hidden = !p.photo; $('pImg').removeAttribute('src');
+  if (canSee(p)) { $('pImg').dataset.ph = id; if (imgOf(p)) $('pImg').src = imgOf(p); else loadPhotos(); } else { delete $('pImg').dataset.ph; if (shaded(p)) $('pImg').src = SHADOW; }
+  $('pPhBtn').textContent = p.photo ? 'تغيير الصورة' : 'إضافة صورة'; $('pPhDel').hidden = !admin || !p.photo;
+  $('pUpBtn').hidden = !admin || !!people[p.parent];
+  $('pEditBtn').hidden = !admin;
+  $('pName').textContent = p.name;
+  $('pLin').textContent = lineage(id);
+  const ks = kidsOf[id] || [], par = people[p.parent];
+  const rows = [
+    [p.g === 'f' ? 'زوجها' : 'زوجته', p.spouse],
+    [ 'الوالد / الوالدة', par && par.name],
+    ['الأم', par && par.g !== 'f' ? p.mother : ''],
+    ['الأبناء', ks.map(k => k.name).join('، ')],
+    ['عدد الذرية', ks.length ? String(desc(id)) : '']
+  ].filter(r => r[1]);
+  $('pKv').innerHTML = rows.map(([k, v]) => `<div><span>${k}: </span>${esc(v)}</div>`).join('')
+    + (admin && phones[id] ? `<div><span>الهاتف: </span><a href="${wa(phones[id])}" target="_blank" rel="noopener" dir="ltr">+${esc(phones[id])}</a></div>` : '');
+  $('pDel').hidden = !admin || ks.length > 0;
+  $('pAdd').textContent = MALE_LINE && p.g === 'f' ? 'إضافة الزوج' : 'أضف أبناء / زوجة';
+  $('per').showModal();
+}
+$('pAdd').addEventListener('click', () => { $('per').close(); openReg('exist', curP); });
+let newPh = '';
+$('pPhBtn').addEventListener('click', async () => {
+  newPh = await pickPhoto();
+  $('phPrev').src = newPh; $('phPhoneL').hidden = !!admin; $('phPhone').value = store.get('tree-phone');
+  $('phSend').textContent = admin ? 'حفظ الصورة' : 'إرسال للمراجعة'; $('pErr').textContent = '';
+  $('phHint').textContent = people[curP]?.g === 'f' ? 'تظهر في الشجرة صورة ظل فقط، والصورة نفسها لا يراها إلا المشرف، ورقمك لا يراه غيره' : 'تظهر الصورة بعد موافقة المشرف، ورقمك لا يراه غيره';
+  $('pImg').hidden = true; $('pPhoto').hidden = false; $('pActs').hidden = true;
+});
+$('phCancel').addEventListener('click', () => { $('pPhoto').hidden = true; $('pActs').hidden = false; $('pImg').hidden = !people[curP]?.photo; $('pErr').textContent = ''; });
+$('phSend').addEventListener('click', async () => {
+  const phone = $('phPhone').value.trim();
+  if (!admin && phone.replace(/\D/g, '').length < 8) { $('pErr').textContent = 'اكتب رقم هاتفك.'; return; }
+  $('phSend').disabled = true; $('pErr').textContent = 'جارٍ الإرسال…';
+  try {
+    let done = 'تم حفظ الصورة.';
+    if (admin) { await rpc('tree_admin_photo', { p_code: admin, p_id: curP, p_img: newPh }); await refresh(); }
+    else { await rpc('tree_submit', { p_phone: phone, p_payload: { head: curP, photo: newPh, only_photo: true, kids: [] } }); store.set('tree-phone', phone); done = people[curP]?.g === 'f' ? 'وصلت الصورة، شكرًا لك. لن يراها إلا المشرف، وتظهر للعائلة صورة ظل.' : 'وصلت الصورة، شكرًا لك. ستظهر في الشجرة بعد مراجعة المشرف.'; }
+    $('per').close(); $('msg').className = ''; $('msg').textContent = done; $('msg').scrollIntoView({ block: 'center' });
+  } catch (x) { $('pErr').textContent = x.message; }
+  finally { $('phSend').disabled = false; }
+});
+$('pPhDel').addEventListener('click', async () => {
+  const b = $('pPhDel');
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'تأكيد حذف الصورة'; return; }
+  try { await rpc('tree_admin_photo', { p_code: admin, p_id: curP, p_img: '' }); await refresh(); $('per').close(); }
+  catch (x) { $('pErr').textContent = x.message; }
+});
+$('pEditBtn').addEventListener('click', () => {
+  const p = people[curP];
+  const below = new Set(); const mark = i => { below.add(i); (kidsOf[i] || []).forEach(k => mark(k.id)); }; mark(curP);
+  const opts = Object.values(people).filter(x => !below.has(x.id) && !(MALE_LINE && x.g === 'f'))
+    .map(x => [x.id, lineage(x.id)]).sort((a, b) => a[1].localeCompare(b[1], 'ar'));
+  $('ePar').innerHTML = '<option value="">— بلا والد (أصل مستقل) —</option>' + opts.map(([i, t]) => `<option value="${esc(i)}">${esc(t)}</option>`).join('');
+  $('ePar').value = people[p.parent] ? p.parent : '';
+  $('eName').value = p.name; $('eG').value = p.g || 'm'; eSetWives(p.spouse); $('eDead').checked = !!p.dead; $('eMo').value = p.mother || '';
+  $('eMoList').innerHTML = splitSp(people[p.parent]?.spouse).map(bare).map(w => `<option value="${esc(w)}">`).join('');
+  $('pEdit').hidden = false; $('pActs').hidden = true; $('eName').focus();
+});
+$('pUpBtn').addEventListener('click', () => {
+  const n = people[curP].name; $('upWho').textContent = n; $('upWho2').textContent = n; $('upName').value = '';
+  $('pUp').hidden = false; $('pActs').hidden = true; $('upName').focus();
+});
+$('upCancel').addEventListener('click', () => { $('pUp').hidden = true; $('pActs').hidden = false; });
+$('upSave').addEventListener('click', async () => {
+  const name = $('upName').value.trim(); if (!name) return;
+  try { const id = await rpc('tree_admin_add_parent', { p_code: admin, p_id: curP, p_name: name }); open.add(id); await refresh(); $('per').close(); }
+  catch (x) { $('pErr').textContent = x.message; }
+});
+$('eCancel').addEventListener('click', () => { $('pEdit').hidden = true; $('pActs').hidden = false; });
+$('eSave').addEventListener('click', async () => {
+  const name = $('eName').value.trim(); if (!name) return;
+  try { await rpc('tree_admin_save', { p_code: admin, p_id: curP, p_name: name, p_g: $('eG').value, p_spouse: wivesStr($('eWives')), p_dead: $('eDead').checked, p_parent: $('ePar').value || null, p_mother: $('eMo').value.trim() }); await refresh(); $('per').close(); }
+  catch (x) { $('pErr').textContent = x.message; }
+});
+$('pDel').addEventListener('click', async () => {
+  if ($('pDel').dataset.sure !== '1') { $('pDel').dataset.sure = '1'; $('pDel').textContent = 'تأكيد الحذف'; return; }
+  $('pDel').dataset.sure = ''; $('pDel').textContent = 'حذف';
+  try { await rpc('tree_admin_delete', { p_code: admin, p_id: curP }); await refresh(); $('per').close(); }
+  catch (x) { $('pErr').textContent = x.message; }
+});
+$('per').addEventListener('close', () => { $('pPhDel').dataset.sure = ''; $('pPhDel').textContent = 'حذف الصورة'; $('pDel').dataset.sure = ''; $('pDel').textContent = 'حذف'; });
+
+/* admin */
+function admUI() { $('admBtn').textContent = admin ? 'وضع المشرف مفعّل' : 'دخول المشرف'; $('admLbl').hidden = !!admin; $('admGo').hidden = !!admin; $('admOut').hidden = !admin; $('admErr').textContent = ''; }
+$('admBtn').addEventListener('click', () => { admUI(); $('admCode').value = ''; $('adm').showModal(); });
+$('admForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const code = $('admCode').value.trim(); if (!code) return;
+  $('admGo').disabled = true; $('admErr').textContent = 'جارٍ التحقق…';
+  try {
+    if (await rpc('tree_check_admin', { p_code: code })) { admin = code; store.set('tree-admin', code); admUI(); $('adm').close(); render(); loadAdmin(); }
+    else $('admErr').textContent = 'رمز المشرف غير صحيح.';
+  } catch (x) { $('admErr').textContent = x.message; }
+  finally { $('admGo').disabled = false; }
+});
+$('admOut').addEventListener('click', () => { admin = ''; store.set('tree-admin', ''); for (const i in imgs) if (people[i]?.g === 'f') delete imgs[i]; admUI(); $('adm').close(); render(); loadAdmin(); });
+admUI();
+
+/* boot */
+if (!C.url || !C.key) { $('msg').className = 'err'; $('msg').textContent = 'الصفحة غير مربوطة بقاعدة البيانات بعد: ضع رابط Supabase ومفتاحه في ملف config.js.'; }
+else {
+  refresh(); loadAdmin();
+  rpc('tree_needs_setup', {}).then(need => { if (need) $('setup').showModal(); }).catch(() => {});
+  $('setup').addEventListener('cancel', e => e.preventDefault());
+  $('setupForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const a = $('sAdm').value.trim();
+    if (a !== $('sAdm2').value.trim()) return $('sErr').textContent = 'رمزا المشرف غير متطابقين.';
+    $('sGo').disabled = true; $('sErr').textContent = 'جارٍ الحفظ…';
+    try { await rpc('tree_setup_admin', { p_admin: a }); admin = a; store.set('tree-admin', a); admUI(); $('setup').close(); loadAdmin(); $('msg').className = ''; $('msg').textContent = 'تم حفظ رمز المشرف، وأنت الآن في وضع المشرف.'; }
+    catch (x) { $('sErr').textContent = x.message; }
+    finally { $('sGo').disabled = false; }
+  });
+  setInterval(() => { if (!document.hidden && !document.querySelector('dialog[open]')) { refresh(); loadAdmin(true); } }, 60000);
+  addEventListener('focus', () => { if (!document.querySelector('dialog[open]')) refresh(); });
+}
+}
+</script>
+</body>
+</html>
