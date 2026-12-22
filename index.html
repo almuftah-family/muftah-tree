@@ -139,6 +139,10 @@ label{display:grid;gap:6px;font-weight:600;font-size:15px}
     </div>
     <div id="gWait" style="display:grid;gap:14px" hidden>
       <p><b>وصل طلبك.</b></p>
+      <div id="gWa" style="display:grid;gap:10px" hidden>
+        <p>لتنبيه المشرف، أرسل له الرسالة الجاهزة في واتساب:</p>
+        <div class="acts"><a class="btn p" id="gWaA" style="display:inline-flex;align-items:center;text-decoration:none">أبلغ المشرف على واتساب</a></div>
+      </div>
       <p>بعد موافقة المشرف يصلك على واتساب <b>رابط دخول خاص بك</b>. افتح الشجرة من ذلك الرابط.</p>
       <div class="acts"><button class="btn sm" type="button" id="gAgain">تعديل الاسم أو الرقم</button></div>
     </div>
@@ -241,6 +245,10 @@ label{display:grid;gap:6px;font-weight:600;font-size:15px}
     <div class="db">
       <p class="hint" id="admState" style="margin:0">المشرف يستطيع تعديل الأسماء ونقل الفروع وحذفها وإضافة الأجداد.</p>
       <label id="admLbl">رمز المشرف<input id="admCode" type="password" autocomplete="off"></label>
+      <div id="admNote" hidden style="display:grid;gap:8px">
+        <label>رقم واتساب لاستقبال تنبيه الطلبات <span class="hint">يظهر لكل من يطلب الدخول. اتركه فارغًا لإيقاف التنبيه</span><input id="admPhone" type="tel" inputmode="tel" dir="ltr" style="text-align:right" placeholder="+973xxxxxxxx"></label>
+        <div class="acts"><button class="btn p sm" type="button" id="admPhGo">حفظ الرقم</button></div>
+      </div>
       <div id="admErr" class="hint" style="color:var(--acc);font-weight:600"></div>
       <div class="acts"><button class="btn p" type="submit" id="admGo">دخول</button><button class="btn" type="button" id="admOut" hidden>خروج من وضع المشرف</button></div>
     </div>
@@ -358,7 +366,9 @@ async function load() {
 function lock(note = '') {
   document.body.classList.add('locked'); $('gate').hidden = false; people = {}; loaded = false; $('tree').innerHTML = ''; $('msg').className = ''; $('msg').textContent = '';
   const w = !!store.get('tree-asked') && !note; $('gAsk').hidden = w; $('gWait').hidden = !w; $('gErr').textContent = note;
+  const to = store.get('tree-asked'); $('gWa').hidden = to.length < 9; if (to.length >= 9) $('gWaA').href = askUrl(to);
 }
+const askUrl = to => `https://wa.me/${encodeURIComponent(to)}?text=${encodeURIComponent(`السلام عليكم، أنا ${store.get('tree-name')}.\nطلبت الدخول إلى شجرة عائلة فردان المفتاح، وأرجو الموافقة.`)}`;
 /* يتحقق من الدخول ثم يحمّل الشجرة */
 async function enter() {
   try {
@@ -382,11 +392,15 @@ $('gate').addEventListener('submit', async e => {
   if (name.split(/\s+/).length < 2) return $('gErr').textContent = 'اكتب اسمك مع اسم والدك.';
   if (phone.replace(/\D/g, '').length < 8) return $('gErr').textContent = 'اكتب رقم واتساب صحيحًا.';
   $('gGo').disabled = true; $('gErr').textContent = 'جارٍ الإرسال…';
-  try { await rpc('tree_access_request', { p_name: name, p_phone: phone }); store.set('tree-asked', '1'); store.set('tree-phone', phone); lock(); }
+  try {
+    const to = await rpc('tree_access_request', { p_name: name, p_phone: phone });
+    store.set('tree-name', name); store.set('tree-asked', to || '1'); store.set('tree-phone', phone); lock();
+    if (to) location.href = askUrl(to);   // يفتح محادثة المشرف والرسالة جاهزة
+  }
   catch (x) { $('gErr').textContent = x.message; }
   finally { $('gGo').disabled = false; }
 });
-$('gAgain').addEventListener('click', () => { $('gPhone').value = store.get('tree-phone'); $('gAsk').hidden = false; $('gWait').hidden = true; });
+$('gAgain').addEventListener('click', () => { $('gName').value = store.get('tree-name'); $('gPhone').value = store.get('tree-phone'); $('gAsk').hidden = false; $('gWait').hidden = true; });
 addEventListener('hashchange', () => { if (takeKey()) enter(); });
 const refresh = () => load().then(async () => {   // شجرة فارغة فجأة = أُلغي الدخول
   if (!Object.keys(people).length && !(await rpc('tree_my_access', {}))) lock('أُلغي دخولك. اطلب رابطًا جديدًا من المشرف.');
@@ -891,8 +905,16 @@ $('pDel').addEventListener('click', async () => {
 $('per').addEventListener('close', () => { $('pPhDel').dataset.sure = ''; $('pPhDel').textContent = 'حذف الصورة'; $('pDel').dataset.sure = ''; $('pDel').textContent = 'حذف'; });
 
 /* admin */
-function admUI() { $('admBtn').textContent = admin ? 'وضع المشرف مفعّل' : 'دخول المشرف'; $('admLbl').hidden = !!admin; $('admGo').hidden = !!admin; $('admOut').hidden = !admin; $('admErr').textContent = ''; }
-$('admBtn').addEventListener('click', () => { admUI(); $('admCode').value = ''; $('adm').showModal(); });
+function admUI() { $('admBtn').textContent = admin ? 'وضع المشرف مفعّل' : 'دخول المشرف'; $('admLbl').hidden = !!admin; $('admGo').hidden = !!admin; $('admOut').hidden = !admin; $('admNote').hidden = !admin; $('admErr').textContent = ''; }
+$('admBtn').addEventListener('click', () => { admUI(); $('admCode').value = ''; $('adm').showModal();
+  if (admin) rpc('tree_admin_notify', { p_code: admin }).then(v => { $('admPhone').value = v ? '+' + v : ''; }).catch(() => {});
+});
+$('admPhGo').addEventListener('click', async () => {
+  $('admPhGo').disabled = true; $('admErr').textContent = 'جارٍ الحفظ…';
+  try { const v = await rpc('tree_admin_notify', { p_code: admin, p_phone: $('admPhone').value.trim() }); $('admPhone').value = v ? '+' + v : ''; $('admErr').textContent = v ? 'تم حفظ الرقم.' : 'تم إيقاف التنبيه.'; }
+  catch (x) { $('admErr').textContent = x.message; }
+  finally { $('admPhGo').disabled = false; }
+});
 $('admForm').addEventListener('submit', async e => {
   e.preventDefault();
   const code = $('admCode').value.trim(); if (!code) return;
