@@ -570,14 +570,26 @@ function chain(id) {
   while (p && guard++ < 60) { out.push(p); p = people[p.parent]; }
   return out;
 }
+/* الطرف الآخر من والدَي الشخص: أمه إن كان مسجلًا تحت أبيه، وأبوه إن كان تحت أمه.
+   إن لم يُحدَّد وكان للوالد زوجة واحدة (أو للوالدة زوج واحد) فهو تلقائيًا */
+function other(p) {
+  const par = people[p.parent]; if (!par) return '';
+  if (p.mother) return bare(p.mother);
+  const l = splitSp(par.spouse); return l.length === 1 ? bare(l[0]) : '';
+}
+const spText = p => p.g === 'f' ? String(p.spouse || '').replace(/رحمها الله/g, 'رحمه الله') : p.spouse;
 function lineage(id) {
-  const c = chain(id);
+  const c = chain(id); let end = '';
   return c.map((p, i) => {
     if (i === 0) return p.name;
     const child = c[i - 1];   // p هو والد/والدة child
-    const link = p.g === 'f' ? (child.g === 'f' ? ' ابنة ' : ' ابن ') : (child.g === 'f' ? ' بنت ' : ' بن ');
-    return link + p.name;
-  }).join('');
+    if (p.g === 'f') {
+      const dad = other(child);
+      if (dad) { end += ')'; return (child.g === 'f' ? ' بنت ' : ' بن ') + dad + (child.g === 'f' ? ' (وأمها ' : ' (وأمه ') + p.name; }
+      return (child.g === 'f' ? ' ابنة ' : ' ابن ') + p.name;
+    }
+    return (child.g === 'f' ? ' بنت ' : ' بن ') + p.name;
+  }).join('') + end;
 }
 function depth() {
   let m = 0;
@@ -604,15 +616,16 @@ function render() {
       <button class="tg ${ks.length ? '' : 'no'}" data-t="${esc(p.id)}" aria-expanded="${o}" aria-label="فتح أو طي فرع ${esc(p.name)}">${o ? '−' : '+'}</button>
       <button class="nm" data-p="${esc(p.id)}">${avatar(p)}${esc(p.name)}</button>
       ${p.dead ? `<span class="dead">${p.g === 'f' ? 'رحمها الله' : 'رحمه الله'}</span>` : ''}
-      ${p.spouse ? `<span class="sp">${p.g === 'f' ? 'زوجها' : 'زوجته'}: ${esc(p.spouse)}</span>` : ''}
+      ${p.spouse ? `<span class="sp">${p.g === 'f' ? 'زوجها' : 'زوجته'}: ${esc(spText(p))}</span>` : ''}
       ${ks.length ? `<span class="ct">${desc(p.id)} من الذرية</span>` : ''}
     </div>${ks.length && o ? `<ul>${groups(p, ks)}</ul>` : ''}</li>`;
   };
   const groups = (p, ks) => {
-    const ms = [...new Set(ks.map(k => k.mother || ''))];
+    const ms = [...new Set(ks.map(other))];
+    if (p.g === 'f' && ms.length === 1 && ms[0]) return `<li><span class="mlab">أبناء ${esc(p.name)} و${esc(ms[0])}</span></li>${ks.map(node).join('')}`;
     if (ms.length < 2 || !ms.some(Boolean)) return ks.map(node).join('');
     const rel = p.g === 'f' ? 'من زوجها' : 'من زوجته';
-    return ms.map(m => `<li><span class="mlab">${m ? `${rel} ${esc(m)}` : 'الأم غير محددة'}</span><ul>${ks.filter(k => (k.mother || '') === m).map(node).join('')}</ul></li>`).join('');
+    return ms.map(m => `<li><span class="mlab">${m ? (p.g === 'f' ? `أبناء ${esc(p.name)} و${esc(m)}` : `${rel} ${esc(m)}`) : (p.g === 'f' ? 'الأب غير محدد' : 'الأم غير محددة')}</span><ul>${ks.filter(k => other(k) === m).map(node).join('')}</ul></li>`).join('');
   };
   const roots = kidsOf[''] || [];
   $('tree').innerHTML = roots.length ? `<ul>${roots.map(node).join('')}</ul>` :
@@ -881,9 +894,9 @@ function showPerson(id) {
   $('pLin').textContent = lineage(id);
   const ks = kidsOf[id] || [], par = people[p.parent];
   const rows = [
-    [p.g === 'f' ? 'زوجها' : 'زوجته', p.spouse],
-    [ 'الوالد / الوالدة', par && par.name],
-    ['الأم', par && par.g !== 'f' ? p.mother : ''],
+    [p.g === 'f' ? 'زوجها' : 'زوجته', spText(p)],
+    ['الأب', par && (par.g === 'f' ? other(p) : par.name)],
+    ['الأم', par && (par.g === 'f' ? par.name : other(p))],
     ['الأبناء', ks.map(k => k.name).join('، ')],
     ['عدد الذرية', ks.length ? String(desc(id)) : '']
   ].filter(r => r[1]);
