@@ -124,11 +124,12 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
 .onr{display:flex;justify-content:space-between;gap:10px;align-items:center}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#3f9d6b;margin-inline-end:8px}
 .ord{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.ord li{display:grid;grid-template-columns:28px minmax(0,1fr) 44px 44px;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:6px 10px;background:var(--card)}
+.ord li{display:grid;grid-template-columns:28px minmax(0,1fr) 44px;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:6px 10px;background:var(--card);cursor:grab;user-select:none;-webkit-user-select:none}
+.ord li.drag{position:relative;z-index:2;cursor:grabbing;border-color:var(--acc);box-shadow:0 8px 24px #0005}
 .ord li>b{color:var(--soft);text-align:center}
 .ord small{display:block;color:var(--soft);font-size:13px}
-.ord button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;font-size:16px}
-.ord button:disabled{opacity:.3;cursor:default}
+.ord .grip{min-height:44px;border:0;background:none;color:var(--soft);font-size:24px;line-height:1;cursor:inherit;touch-action:none;border-radius:10px;padding:0}
+.ord .grip:focus-visible{outline:3px solid var(--acc)}
 .gx{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px;align-items:center;font-weight:500}
 .rqp{display:flex;flex-wrap:wrap;gap:12px}
 .rqp figure{margin:0;text-align:center;font-size:13px}.rqp img{width:88px;height:88px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 4px}
@@ -353,7 +354,7 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
 <dialog id="ord">
   <div class="dh"><h3 id="ordT">الترتيب حسب السن</h3><button type="button" data-close aria-label="إغلاق">×</button></div>
   <div class="db">
-    <div class="hint">الأول هو الأكبر سنًا، والأخير هو الأصغر. حرّك كل اسم بالسهمين ثم احفظ.</div>
+    <div class="hint">الأول هو الأكبر سنًا، والأخير هو الأصغر. اسحب الاسم وضعه في مكانه بين إخوته ثم احفظ. على الهاتف اسحب من العلامة ≡</div>
     <ol class="ord" id="ordL"></ol>
     <div id="ordE" class="hint" role="status" style="color:var(--accT);font-weight:600"></div>
     <div class="acts"><button class="btn p" type="button" id="ordSave">حفظ الترتيب</button><button class="btn" type="button" data-close>إلغاء</button></div>
@@ -994,14 +995,42 @@ function drawOrd() {
   $('ordL').innerHTML = ordIds.map((id, i) => {
     const k = people[id], o = many ? other(k) : '';
     const note = [i === 0 ? 'الأكبر سنًا' : i === n - 1 ? 'الأصغر سنًا' : '', o ? `${f ? 'الأب' : 'الأم'}: ${o}` : ''].filter(Boolean).join(' — ');
-    return `<li><b>${i + 1}</b><span>${esc(k.name)}${note ? `<small>${esc(note)}</small>` : ''}</span><button type="button" data-o="${i}" data-d="-1" aria-label="تقديم ${esc(k.name)}" ${i ? '' : 'disabled'}>▲</button><button type="button" data-o="${i}" data-d="1" aria-label="تأخير ${esc(k.name)}" ${i < n - 1 ? '' : 'disabled'}>▼</button></li>`;
+    return `<li data-i="${esc(id)}"><b>${i + 1}</b><span>${esc(k.name)}${note ? `<small>${esc(note)}</small>` : ''}</span><button type="button" class="grip" aria-label="نقل ${esc(k.name)}، ترتيبه ${i + 1}. استخدم سهمي أعلى وأسفل">≡</button></li>`;
   }).join('');
 }
-$('ordL').addEventListener('click', e => {
-  const b = e.target.closest('[data-o]'); if (!b) return;
-  const i = +b.dataset.o, d = b.dataset.d, j = i + +d;
-  [ordIds[i], ordIds[j]] = [ordIds[j], ordIds[i]]; drawOrd();
-  const go = $('ordL').querySelector(`[data-o="${j}"][data-d="${d}"]`); (go.disabled ? $('ordL').querySelector(`[data-o="${j}"]:not(:disabled)`) : go)?.focus();
+/* السحب: بالفأرة من أي مكان في السطر، وبالإصبع من العلامة ≡ حتى يبقى التمرير ممكنًا */
+let dragging = null;
+const readOrd = () => { ordIds = [...$('ordL').children].map(l => l.dataset.i); };
+function placeDrag() {
+  const d = dragging; if (!d) return;
+  const { li } = d, box = $('ord').getBoundingClientRect();
+  // قرب الحافة: تمرير النافذة تلقائيًا
+  if (d.y < box.top + 110) $('ord').scrollTop -= 8; else if (d.y > box.bottom - 50) $('ord').scrollTop += 8;
+  li.style.transform = '';
+  let r = li.getBoundingClientRect(); const top = d.y - d.grab, mid = top + r.height / 2;
+  for (let p; (p = li.previousElementSibling) && mid < (b => b.top + b.height / 2)(p.getBoundingClientRect());) li.after(p);
+  for (let n; (n = li.nextElementSibling) && mid > (b => b.top + b.height / 2)(n.getBoundingClientRect());) li.before(n);
+  r = li.getBoundingClientRect(); li.style.transform = `translateY(${top - r.top}px)`;
+  [...$('ordL').children].forEach((l, i) => { l.querySelector('b').textContent = i + 1; });
+  d.raf = requestAnimationFrame(placeDrag);
+}
+$('ordL').addEventListener('pointerdown', e => {
+  const li = e.target.closest('li'); if (!li || dragging || e.button || (e.pointerType !== 'mouse' && !e.target.closest('.grip'))) return;
+  e.preventDefault();
+  dragging = { li, id: e.pointerId, y: e.clientY, grab: e.clientY - li.getBoundingClientRect().top };
+  li.classList.add('drag'); placeDrag();
+});
+addEventListener('pointermove', e => { if (dragging?.id === e.pointerId) dragging.y = e.clientY; });
+function endDrag(e) {
+  if (!dragging || dragging.id !== e.pointerId) return;
+  if (e.type === 'pointerup') { dragging.y = e.clientY; cancelAnimationFrame(dragging.raf); placeDrag(); }
+  cancelAnimationFrame(dragging.raf); dragging = null; readOrd(); drawOrd();
+}
+addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
+$('ordL').addEventListener('keydown', e => {
+  const li = e.target.closest('li'), d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (!li || !d) return;
+  e.preventDefault(); const i = ordIds.indexOf(li.dataset.i), j = i + d; if (j < 0 || j >= ordIds.length) return;
+  [ordIds[i], ordIds[j]] = [ordIds[j], ordIds[i]]; drawOrd(); $('ordL').children[j].querySelector('.grip').focus();
 });
 $('ordSave').addEventListener('click', async () => {
   $('ordSave').disabled = true; $('ordE').textContent = 'جارٍ الحفظ…';
