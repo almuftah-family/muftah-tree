@@ -7,6 +7,16 @@
 <meta name="description" content="شجرة عائلة المفتاح: يسجّل كل رب أسرة اسمه واسم زوجته وأبنائه ويربط نفسه بوالده.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#6b4528">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="شجرة المفتاح">
+<script>
+// على آيفون لا نضع ملف التطبيق، حتى يحفظ الاختصار رابط الدخول الخاص بصاحبه
+window.IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (!IOS) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.json'; document.head.append(l); }
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Reem+Kufi:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -137,6 +147,10 @@ label{display:grid;gap:6px;font-weight:600;font-size:15px}
       <div id="gErr" class="hint" style="color:var(--acc);font-weight:600"></div>
       <div class="acts"><button class="btn p" type="submit" id="gGo">اطلب الدخول</button></div>
     </div>
+    <details id="gPaste"><summary>عندي رابط دخول من المشرف</summary>
+      <label style="margin-top:10px">الصق الرابط هنا<input id="gLink" autocomplete="off" dir="ltr"></label>
+      <button class="btn sm" type="button" id="gLinkGo" style="margin-top:8px">ادخل</button>
+    </details>
     <div id="gWait" style="display:grid;gap:14px" hidden>
       <p><b>وصل طلبك.</b></p>
       <div id="gWa" style="display:grid;gap:10px" hidden>
@@ -155,7 +169,7 @@ label{display:grid;gap:6px;font-weight:600;font-size:15px}
   <div class="legend" id="legend"></div>
   <div id="msg">جارٍ تحميل الشجرة…</div>
   <div class="tree" id="tree"></div>
-  <p class="note"><button class="btn sm" type="button" id="admBtn">دخول المشرف</button><span id="noteTxt"><br><br>اضغط على أي اسم لعرض نسبه الكامل وإضافة أبنائه أو تعديل بياناته. تضم الشجرة أبناء وبنات عائلة المفتاح، وأبناء البنات أيضًا.</span></p>
+  <p class="note"><button class="btn sm" type="button" id="admBtn">دخول المشرف</button> <button class="btn sm" type="button" id="instBtn" hidden>ثبّت الشجرة كتطبيق</button><span id="noteTxt"><br><br>اضغط على أي اسم لعرض نسبه الكامل وإضافة أبنائه أو تعديل بياناته. تضم الشجرة أبناء وبنات عائلة المفتاح، وأبناء البنات أيضًا.</span></p>
 </main>
 
 <!-- registration -->
@@ -229,6 +243,15 @@ label{display:grid;gap:6px;font-weight:600;font-size:15px}
       <div class="acts"><button class="btn p" type="submit" id="sGo">حفظ الرمز</button></div>
     </div>
   </form>
+</dialog>
+
+<!-- install -->
+<dialog id="inst">
+  <div class="dh"><h3>ثبّت الشجرة كتطبيق</h3><button type="button" data-close aria-label="إغلاق">×</button></div>
+  <div class="db">
+    <ol id="instSteps" style="margin:0;padding-inline-start:22px;display:grid;gap:8px"></ol>
+    <p class="hint" style="margin:0">التطبيق يفتح باسمك مباشرة، فلا تثبّته على هاتف غيرك.</p>
+  </div>
 </dialog>
 
 <!-- requests -->
@@ -364,7 +387,7 @@ async function load() {
   if ($('reg').open) pickList();
 }
 function lock(note = '') {
-  document.body.classList.add('locked'); $('gate').hidden = false; people = {}; loaded = false; $('tree').innerHTML = ''; $('msg').className = ''; $('msg').textContent = '';
+  document.body.classList.add('locked'); $('gate').hidden = false; $('instBtn').hidden = true; people = {}; loaded = false; $('tree').innerHTML = ''; $('msg').className = ''; $('msg').textContent = '';
   const w = !!store.get('tree-asked') && !note; $('gAsk').hidden = w; $('gWait').hidden = !w; $('gErr').textContent = note;
   const to = store.get('tree-asked'); $('gWa').hidden = to.length < 9; if (to.length >= 9) $('gWaA').href = askUrl(to);
 }
@@ -380,7 +403,7 @@ async function enter() {
       return lock(had ? 'رابط الدخول غير صالح أو أُلغي. اطلب رابطًا جديدًا.' : '');
     }
     if (me.phone && !store.get('tree-phone')) store.set('tree-phone', me.phone);
-    store.set('tree-asked', ''); document.body.classList.remove('locked'); $('gate').hidden = true;
+    store.set('tree-asked', ''); document.body.classList.remove('locked'); $('gate').hidden = true; $('instBtn').hidden = standalone();
     await refresh();
   } catch (x) {
     if (/المشرف/.test(x.message)) { admin = ''; store.set('tree-admin', ''); admUI(); return enter(); }
@@ -401,6 +424,24 @@ $('gate').addEventListener('submit', async e => {
   finally { $('gGo').disabled = false; }
 });
 $('gAgain').addEventListener('click', () => { $('gName').value = store.get('tree-name'); $('gPhone').value = store.get('tree-phone'); $('gAsk').hidden = false; $('gWait').hidden = true; });
+$('gLinkGo').addEventListener('click', () => {
+  const m = $('gLink').value.match(/#k=([0-9a-f]{48})(?![0-9a-f])/);
+  if (!m) { $('gAsk').hidden = false; $('gErr').textContent = 'هذا ليس رابط دخول صحيحًا. انسخه كاملًا من رسالة المشرف.'; return; }
+  store.set('tree-key', m[1]); H['x-tree-key'] = m[1]; $('gLink').value = ''; enter();
+});
+/* التثبيت كتطبيق */
+let instEvt = null;
+const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEvt = e; });
+$('instBtn').addEventListener('click', async () => {
+  if (instEvt) { const e = instEvt; instEvt = null; e.prompt(); return; }
+  const steps = IOS ? ['اضغط زر المشاركة في المتصفح (مربع فيه سهم للأعلى).', 'اختر «إضافة إلى الشاشة الرئيسية».', 'اضغط «إضافة»، ثم افتح الشجرة من الأيقونة.']
+    : ['افتح قائمة المتصفح ⋮', 'اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».', 'افتح الشجرة من الأيقونة.'];
+  $('instSteps').innerHTML = steps.map(t => `<li>${t}</li>`).join('');
+  // آيفون يحفظ عنوان الصفحة الحالي في الاختصار، فنضع فيه رابط الدخول ليفتح التطبيق مباشرة
+  if (IOS && H['x-tree-key'] && !admin) history.replaceState(null, '', `${location.pathname}#k=${H['x-tree-key']}`);
+  $('inst').showModal();
+});
 addEventListener('hashchange', () => { if (takeKey()) enter(); });
 const refresh = () => load().then(async () => {   // شجرة فارغة فجأة = أُلغي الدخول
   if (!Object.keys(people).length && !(await rpc('tree_my_access', {}))) lock('أُلغي دخولك. اطلب رابطًا جديدًا من المشرف.');
