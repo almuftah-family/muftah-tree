@@ -114,6 +114,11 @@ label{display:grid;gap:6px;font-weight:600;font-size:15px}
 .acx{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px}
 .acx a.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--accInk)}
 .sec{font:700 18px "Reem Kufi",sans-serif;margin:0}
+#instBar{position:fixed;inset-inline:0;bottom:0;z-index:3;display:flex;gap:10px;align-items:center;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px #0003}
+#instBar img{width:44px;height:44px;border-radius:10px;flex:none}
+#instBar .btn.p{flex:1;max-width:420px;margin-inline:auto}
+#instBar .x{background:none;border:0;font-size:24px;width:44px;height:44px;cursor:pointer;flex:none}
+body:has(#instBar:not([hidden])){padding-bottom:84px}
 .gx{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px;align-items:center;font-weight:500}
 .rqp{display:flex;flex-wrap:wrap;gap:12px}
 .rqp figure{margin:0;text-align:center;font-size:13px}.rqp img{width:88px;height:88px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 4px}
@@ -244,6 +249,8 @@ label{display:grid;gap:6px;font-weight:600;font-size:15px}
     </div>
   </form>
 </dialog>
+
+<div id="instBar" hidden><img src="icon-192.png" alt=""><button class="btn p" type="button" id="instBig">ثبّت التطبيق على شاشة الهاتف</button><button class="x" type="button" id="instX" aria-label="إخفاء">×</button></div>
 
 <!-- install -->
 <dialog id="inst">
@@ -387,7 +394,7 @@ async function load() {
   if ($('reg').open) pickList();
 }
 function lock(note = '') {
-  document.body.classList.add('locked'); $('gate').hidden = false; $('instBtn').hidden = true; people = {}; loaded = false; $('tree').innerHTML = ''; $('msg').className = ''; $('msg').textContent = '';
+  document.body.classList.add('locked'); $('gate').hidden = false; $('instBtn').hidden = true; $('instBar').hidden = true; people = {}; loaded = false; $('tree').innerHTML = ''; $('msg').className = ''; $('msg').textContent = '';
   const w = !!store.get('tree-asked') && !note; $('gAsk').hidden = w; $('gWait').hidden = !w; $('gErr').textContent = note;
   const to = store.get('tree-asked'); $('gWa').hidden = to.length < 9; if (to.length >= 9) $('gWaA').href = askUrl(to);
 }
@@ -403,7 +410,7 @@ async function enter() {
       return lock(had ? 'رابط الدخول غير صالح أو أُلغي. اطلب رابطًا جديدًا.' : '');
     }
     if (me.phone && !store.get('tree-phone')) store.set('tree-phone', me.phone);
-    store.set('tree-asked', ''); document.body.classList.remove('locked'); $('gate').hidden = true; $('instBtn').hidden = standalone();
+    store.set('tree-asked', ''); document.body.classList.remove('locked'); $('gate').hidden = true; $('instBtn').hidden = standalone(); $('instBar').hidden = standalone() || !!store.get('tree-inst');
     await refresh();
   } catch (x) {
     if (/المشرف/.test(x.message)) { admin = ''; store.set('tree-admin', ''); admUI(); return enter(); }
@@ -433,6 +440,10 @@ $('gLinkGo').addEventListener('click', () => {
 let instEvt = null;
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEvt = e; });
+const instDone = () => { store.set('tree-inst', '1'); $('instBar').hidden = true; };
+$('instX').addEventListener('click', instDone);
+addEventListener('appinstalled', instDone);
+$('instBig').addEventListener('click', () => $('instBtn').click());
 $('instBtn').addEventListener('click', async () => {
   if (instEvt) { const e = instEvt; instEvt = null; e.prompt(); return; }
   const steps = IOS ? ['اضغط زر المشاركة في المتصفح (مربع فيه سهم للأعلى).', 'اختر «إضافة إلى الشاشة الرئيسية».', 'اضغط «إضافة»، ثم افتح الشجرة من الأيقونة.']
