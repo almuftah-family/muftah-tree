@@ -90,7 +90,7 @@ label{display:grid;gap:6px;font-weight:600;font-size:15px}
 .res small{display:block;color:var(--soft);font-size:13px}
 .kids{display:grid;gap:8px}
 .kid{display:grid;grid-template-columns:minmax(0,1fr) 92px 44px;gap:8px}
-.wife{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:8px;align-items:center}
+.wife{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center}
 .kx{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.kx select{flex:1 1 160px;width:auto}
 .chk.s{font-size:14px;white-space:nowrap}
 .wife button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}
@@ -587,7 +587,9 @@ function other(p) {
   if (p.mother) return bare(p.mother);
   const l = splitSp(par.spouse); return l.length === 1 ? bare(l[0]) : '';
 }
-const spText = p => p.g === 'f' ? String(p.spouse || '').replace(/رحمها الله/g, 'رحمه الله') : p.spouse;
+/* في البيانات: «الاسم (سابقة) (رحمها الله)» أو «الاسم (منفصلة)»، والعرض حسب الجنس */
+const spShow = (str, f) => f ? String(str || '').replace(/رحمها الله/g, 'رحمه الله').replace(/\(سابقة\)/g, '(زوج سابق)') : String(str || '').replace(/\(سابقة\)/g, '(زوجة سابقة)');
+const spText = p => spShow(p.spouse, p.g === 'f');
 function lineage(id) {
   const c = chain(id); let end = '';
   return c.map((p, i) => {
@@ -671,15 +673,15 @@ function kidRow(name = '', g = 'm') {
   $('kids').append(d); syncWives();
 }
 /* الزوجات */
-const RIP = /\s*\(رحم(?:ه|ها) الله\)\s*$/;
-const bare = n => String(n || '').replace(RIP, '').trim();
+const RIP = /\(رحم(?:ه|ها) الله\)/, EX = /\((سابقة|منفصلة)\)/;
+const bare = n => String(n || '').replace(RIP, '').replace(EX, '').trim();
 const splitSp = str => String(str || '').split(/\s*[،,]\s*/).filter(Boolean);
 const wifeNames = () => [...$('wives').querySelectorAll('.wife')].map(d => d.querySelector('input').value.trim()).filter(Boolean);
-const wivesStr = box => [...box.querySelectorAll('.wife')].map(d => { const n = d.querySelector('input').value.trim(); return n && (d.querySelector('[type=checkbox]').checked ? n + ' (رحمها الله)' : n); }).filter(Boolean).join('، ');
+const wivesStr = box => [...box.querySelectorAll('.wife')].map(d => { const n = d.querySelector('input').value.trim(); const st = d.querySelector('.st').value; return n && n + (st ? ` (${st})` : '') + (d.querySelector('[type=checkbox]').checked ? ' (رحمها الله)' : ''); }).filter(Boolean).join('، ');
 function wifeRow(v = '') {
   const d = document.createElement('div'); d.className = 'wife';
-  d.innerHTML = `<input aria-label="اسم الزوجة" placeholder="الاسم" autocomplete="off"><label class="chk s"><input type="checkbox" class="wd"> متوفاة</label><button type="button" aria-label="حذف">×</button>`;
-  d.querySelector('input').value = bare(v); d.querySelector('.wd').checked = RIP.test(v);
+  d.innerHTML = `<input aria-label="اسم الزوجة" placeholder="الاسم" autocomplete="off"><button type="button" aria-label="حذف">×</button><div class="kx"><select class="st" aria-label="حالة الزواج"><option value="">زواج قائم</option><option value="سابقة">زوجة سابقة</option><option value="منفصلة">منفصلة</option></select><label class="chk s"><input type="checkbox" class="wd"> متوفاة</label></div>`;
+  d.querySelector('input').value = bare(v); d.querySelector('.wd').checked = RIP.test(v); d.querySelector('.st').value = (v.match(EX) || [])[1] || '';
   d.querySelector('input').addEventListener('input', syncWives);
   d.querySelector('button').addEventListener('click', () => { d.remove(); if (!$('wives').children.length) wifeRow(); syncWives(); });
   $('wives').append(d); syncWives();
@@ -695,6 +697,7 @@ function spWords(box, btn, title, f) {
   for (const d of box.children) {
     d.querySelector('input').setAttribute('aria-label', f ? 'اسم الزوج' : 'اسم الزوجة');
     d.querySelector('.s').lastChild.textContent = f ? ' متوفى' : ' متوفاة';
+    d.querySelector('.st').options[1].text = f ? 'زوج سابق' : 'زوجة سابقة';
   }
 }
 const deadTxt = f => f ? ' متوفاة (رحمها الله)' : ' متوفى (رحمه الله)';
@@ -720,8 +723,8 @@ function syncWives() {
 }
 function eWifeRow(v = '') {
   const d = document.createElement('div'); d.className = 'wife';
-  d.innerHTML = `<input aria-label="اسم الزوجة" placeholder="الاسم" autocomplete="off"><label class="chk s"><input type="checkbox"> متوفاة</label><button type="button" aria-label="حذف">×</button>`;
-  d.querySelector('input').value = bare(v); d.querySelector('[type=checkbox]').checked = RIP.test(v);
+  d.innerHTML = `<input aria-label="اسم الزوجة" placeholder="الاسم" autocomplete="off"><button type="button" aria-label="حذف">×</button><div class="kx"><select class="st" aria-label="حالة الزواج"><option value="">زواج قائم</option><option value="سابقة">زوجة سابقة</option><option value="منفصلة">منفصلة</option></select><label class="chk s"><input type="checkbox"> متوفاة</label></div>`;
+  d.querySelector('input').value = bare(v); d.querySelector('[type=checkbox]').checked = RIP.test(v); d.querySelector('.st').value = (v.match(EX) || [])[1] || '';
   d.querySelector('button').addEventListener('click', () => { d.remove(); if (!$('eWives').children.length) eWifeRow(); });
   $('eWives').append(d); eWords();
 }
@@ -790,11 +793,12 @@ $('regForm').addEventListener('submit', async e => {
   const err = t => { $('regErr').textContent = t; };
   const phone = $('phone').value.trim();
   if (!admin && phone.replace(/\D/g, '').length < 8) return err('اكتب رقم هاتفك.');
-  const m = mode(), sp = $('spouse').value.trim();
   syncWives();
+  const m = mode(), sp = $('spouse').value.trim();
   const many = wifeNames().length > 1;
   const kids = [...$('kids').children].map(d => ({ name: d.querySelector('input').value.trim(), g: d.querySelector('select').value, mother: many ? d.querySelector('select.mo').value : (wifeNames()[0] || ''), dead: d.querySelector('.kd').checked, photo: d.querySelector('.kp').dataset.img })).filter(k => k.name);
   if (many && kids.some(k => !k.mother)) return err($('moHint').textContent);
+  if ($('spouse').value.length > 150) return err('أسماء الأزواج طويلة جدًا، اختصرها.');
   const pl = { head: null, name: null, g: 'm', parent: null, spouse: sp, dead: false, photo: $('headPh').dataset.img, kids };
   if (m === 'exist') {
     if (!picked) return err('اختر اسمك من القائمة.');
@@ -833,7 +837,7 @@ function describe(p) {
   const kids = (p.kids || []).filter(k => k.name).map(k => (k.mother && /،/.test(p.spouse || '') ? `${k.name} (${k.g === 'f' ? (hf ? 'أبوها' : 'أمها') : (hf ? 'أبوه' : 'أمه')} ${k.mother})` : k.name) + (k.dead ? ' — متوفى' : ''));
   const who = p.head ? (people[p.head] ? lineage(p.head) : 'شخص لم يعد موجودًا')
     : `${p.name || ''}${p.parent ? (p.g === 'f' ? ' بنت ' : ' بن ') + (people[p.parent] ? lineage(p.parent) : '؟') : ' (أصل جديد)'}`;
-  return [[p.head ? 'موجود' : 'جديد', who], ['الزوجة/الزوج', p.spouse], ['الأبناء', kids.join('، ')], ['', p.dead ? 'متوفى' : '']].filter(r => r[1]);
+  return [[p.head ? 'موجود' : 'جديد', who], [hf ? 'الزوج' : 'الزوجة', spShow(p.spouse, hf)], ['الأبناء', kids.join('، ')], ['', p.dead ? 'متوفى' : '']].filter(r => r[1]);
 }
 /* تصحيح الجنس قبل الموافقة: gfix[طلب] = { self: 'f', 0: 'm' } */
 const gfix = {};
@@ -1024,6 +1028,7 @@ $('upSave').addEventListener('click', async () => {
 $('eCancel').addEventListener('click', () => { $('pEdit').hidden = true; $('pActs').hidden = false; });
 $('eSave').addEventListener('click', async () => {
   const name = $('eName').value.trim(); if (!name) return;
+  if (wivesStr($('eWives')).length > 150) { $('pErr').textContent = 'أسماء الأزواج طويلة جدًا، اختصرها.'; return; }
   try { await rpc('tree_admin_save', { p_code: admin, p_id: curP, p_name: name, p_g: $('eG').value, p_spouse: wivesStr($('eWives')), p_dead: $('eDead').checked, p_parent: $('ePar').value || null, p_mother: eOtherVal() }); await refresh(); $('per').close(); }
   catch (x) { $('pErr').textContent = x.message; }
 });
