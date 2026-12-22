@@ -314,7 +314,7 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
         <label class="chk"><input type="checkbox" id="eDead"><span id="eDeadT"> متوفى (رحمه الله)</span></label>
         <label><span id="eParT">الوالد</span> <span class="hint">غيّره لنقل هذا الشخص وكل ذريته إلى فرع آخر</span><select id="ePar"></select></label>
         <label>الجنس<select id="eG"><option value="m">ذكر</option><option value="f">أنثى</option></select></label>
-        <div><div style="font-weight:600;font-size:15px;margin-bottom:6px"><span id="eSpT">الزوجة</span> <span class="hint">حالة الطلاق لا يراها إلا المشرف</span></div>
+        <div><div style="font-weight:600;font-size:15px;margin-bottom:6px"><span id="eSpT">الزوجة</span> <span class="hint">الزوج السابق أو الزوجة السابقة لا يرى اسمهما إلا المشرف، ويظهر الاسم مع الأبناء فقط</span></div>
           <div class="kids" id="eWives"></div>
           <button class="btn sm" type="button" id="eAddWife" style="margin-top:8px">+ إضافة زوجة أخرى</button></div>
         <label id="eMoBox"><span id="eMoT">الأم</span> <span class="hint" id="eMoH"></span><select id="eMoS"></select><input id="eMo" autocomplete="off"></label>
@@ -605,8 +605,8 @@ function chain(id) {
    إن لم يُحدَّد وكان للوالد زوجة واحدة (أو للوالدة زوج واحد) فهو تلقائيًا */
 function other(p) {
   const par = people[p.parent]; if (!par) return '';
-  if (p.mother) return bare(p.mother);
-  const l = splitSp(par.spouse); return l.length === 1 ? bare(l[0]) : '';
+  if (p.mother) return p.mother === '؟' ? '' : bare(p.mother);   // ؟ = غير محدد
+  const l = splitSp(par.spouse); return l.length === 1 && !EX.test(l[0]) ? bare(l[0]) : '';
 }
 /* في البيانات: «الاسم (سابقة) (رحمها الله)» أو «الاسم (منفصلة)»، والعرض حسب الجنس */
 const spShow = (str, f) => f ? String(str || '').replace(/رحمها الله/g, 'رحمه الله').replace(/\(سابقة\)/g, '(زوج سابق)') : String(str || '').replace(/\(سابقة\)/g, '(زوجة سابقة)');
@@ -653,12 +653,14 @@ function render() {
       ${ks.length ? `<span class="ct">${desc(p.id)} من الذرية</span>` : ''}
     </div>${ks.length && o ? `<ul>${groups(p, ks)}</ul>` : ''}</li>`;
   };
+  // اسم الأم أو الأب مع الأبناء فقط، بلا إشارة إلى حالة الزواج
   const groups = (p, ks) => {
-    const ms = [...new Set(ks.map(other))];
-    if (p.g === 'f' && ms.length === 1 && ms[0]) return `<li><span class="mlab">أبناء ${esc(p.name)} و${esc(ms[0])}</span></li>${ks.map(node).join('')}`;
-    if (ms.length < 2 || !ms.some(Boolean)) return ks.map(node).join('');
-    const rel = p.g === 'f' ? 'من زوجها' : 'من زوجته';
-    return ms.map(m => `<li><span class="mlab">${m ? (p.g === 'f' ? `أبناء ${esc(p.name)} و${esc(m)}` : `${rel} ${esc(m)}`) : (p.g === 'f' ? 'الأب غير محدد' : 'الأم غير محددة')}</span><ul>${ks.filter(k => other(k) === m).map(node).join('')}</ul></li>`).join('');
+    const ms = [...new Set(ks.map(other))], lab = m => m ? `أبناء ${esc(p.name)} و${esc(m)}` : (p.g === 'f' ? 'الأب غير محدد' : 'الأم غير محددة');
+    if (ms.length === 1) {
+      const now = splitSp(p.spouse).filter(x => !EX.test(x)).map(bare);
+      return (ms[0] && (p.g === 'f' || !now.includes(ms[0])) ? `<li><span class="mlab">${lab(ms[0])}</span></li>` : '') + ks.map(node).join('');
+    }
+    return ms.map(m => `<li><span class="mlab">${lab(m)}</span><ul>${ks.filter(k => other(k) === m).map(node).join('')}</ul></li>`).join('');
   };
   const roots = kidsOf[''] || [];
   $('tree').innerHTML = roots.length ? `<ul>${roots.map(node).join('')}</ul>` :
@@ -698,7 +700,8 @@ const RIP = /\(رحم(?:ه|ها) الله\)/, EX = /\((سابقة|منفصلة)\
 const bare = n => String(n || '').replace(RIP, '').replace(EX, '').replace(/\s+/g, ' ').trim();
 const splitSp = str => String(str || '').split(/\s*[،,]\s*/).filter(Boolean);
 const wifeNames = () => [...$('wives').querySelectorAll('.wife')].map(d => d.querySelector('input').value.trim()).filter(Boolean);
-const wivesStr = box => [...box.querySelectorAll('.wife')].map(d => { const n = d.querySelector('input').value.trim(); const st = d.querySelector('.st').value; return n && n + (st ? ` (${st})` : d.dataset.ex ? ' (قائم)' : '') + (d.querySelector('[type=checkbox]').checked ? ' (رحمها الله)' : ''); }).filter(Boolean).join('، ');
+const exNames = str => splitSp(str).filter(x => EX.test(x)).map(bare);
+const wivesStr = box => [...[...box.querySelectorAll('.wife')].map(d => { const n = d.querySelector('input').value.trim(); const st = d.querySelector('.st').value; return n && n + (st ? ` (${st})` : d.dataset.ex ? ' (قائم)' : '') + (d.querySelector('[type=checkbox]').checked ? ' (رحمها الله)' : ''); }).filter(Boolean), ...(box.exs || []).filter(n => ![...box.querySelectorAll('.wife input:not([type])')].some(x => x.value.trim() === n)).map(n => n + ' (حذف)')].join('، ');
 function wifeRow(v = '') {
   const d = document.createElement('div'); d.className = 'wife';
   d.innerHTML = `<input aria-label="اسم الزوجة" placeholder="الاسم" autocomplete="off"><button type="button" aria-label="حذف">×</button><div class="kx"><select class="st" aria-label="حالة الزواج"><option value="">زواج قائم</option><option value="سابقة">زوجة سابقة</option><option value="منفصلة">منفصلة</option></select><label class="chk s"><input type="checkbox" class="wd"> متوفاة</label></div>`;
@@ -708,7 +711,7 @@ function wifeRow(v = '') {
   $('wives').append(d); syncWives();
 }
 function setWives(str) {
-  $('wives').innerHTML = '';
+  $('wives').innerHTML = ''; $('wives').exs = exNames(str);
   const list = splitSp(str);
   (list.length ? list : ['']).forEach(v => wifeRow(v)); syncWives();
 }
@@ -728,7 +731,7 @@ $('kids').addEventListener('change', e => { if (e.target.matches('.kid > select'
 function kidDead(d) { d.querySelector('.kd').nextSibling.textContent = d.querySelector('select').value === 'f' ? ' متوفاة' : ' متوفى'; }
 function syncWives() {
   const f = headF(); spWords($('wives'), $('addWife'), $('spT'), f);
-  $('spH').textContent = f ? 'اختياري — إن كان لها أكثر من زوج أضف كل واحد في سطر. حالة الطلاق لا يراها إلا المشرف' : 'اختياري — إن كان له أكثر من زوجة أضف كل واحدة في سطر. حالة الطلاق لا يراها إلا المشرف';
+  $('spH').textContent = f ? 'اختياري — إن كان لها أكثر من زوج أضف كل واحد في سطر. الزوج السابق أو الزوجة السابقة لا يرى اسمهما إلا المشرف، ويظهر الاسم مع الأبناء فقط' : 'اختياري — إن كان له أكثر من زوجة أضف كل واحدة في سطر. الزوج السابق أو الزوجة السابقة لا يرى اسمهما إلا المشرف، ويظهر الاسم مع الأبناء فقط';
   $('selfDeadT').textContent = deadTxt($('selfG').value === 'f');
   $('moHint').textContent = f ? 'لها أكثر من زوج: اختر أب كل ابن من القائمة تحت اسمه.' : 'له أكثر من زوجة: اختر أم كل ابن من القائمة تحت اسمه.';
   const ws = wifeNames(); $('spouse').value = wivesStr($('wives'));
@@ -751,7 +754,7 @@ function eWifeRow(v = '') {
 }
 function eWords() { $('eDeadT').textContent = deadTxt($('eG').value === 'f'); spWords($('eWives'), $('eAddWife'), $('eSpT'), $('eG').value === 'f'); }
 $('eG').addEventListener('change', eWords);
-function eSetWives(str) { $('eWives').innerHTML = ''; const l = splitSp(str); (l.length ? l : ['']).forEach(v => eWifeRow(v)); }
+function eSetWives(str) { $('eWives').innerHTML = ''; $('eWives').exs = exNames(str); const l = splitSp(str); (l.length ? l : ['']).forEach(v => eWifeRow(v)); }
 $('eAddWife').addEventListener('click', () => { eWifeRow(); $('eWives').lastElementChild.querySelector('input').focus(); });
 $('addWife').addEventListener('click', () => { wifeRow(); $('wives').lastElementChild.querySelector('input').focus(); });
 $('addKid').addEventListener('click', () => { kidRow(); $('kids').lastElementChild.querySelector('input').focus(); });
@@ -1050,20 +1053,22 @@ $('pEditBtn').addEventListener('click', () => {
 /* الطرف الآخر: «الأم» لمن سُجّل تحت أبيه، و«الأب» لمن سُجّل تحت أمه */
 let eKeep = '';
 function eOther(v) {
-  const par = people[$('ePar').value], f = par?.g === 'f', l = splitSp(par?.spouse).map(bare);
+  const par = people[$('ePar').value], f = par?.g === 'f', l = splitSp(par?.spouse).map(bare), auto = l.length === 1 && !EX.test(par.spouse);
+  if (v === '؟') v = '';
   eKeep = v;
   $('eParT').textContent = f ? 'الوالدة' : 'الوالد'; $('eMoBox').hidden = !par; $('eMoT').textContent = f ? 'الأب' : 'الأم';
   $('eMoH').textContent = !par ? '' : l.length ? (f ? `زوج ${par.name}` : `من زوجات ${par.name}`) : (f ? `لم يُسجَّل زوج ${par.name}، اكتب اسم الأب هنا` : `لم تُسجَّل زوجة ${par.name}، اكتب اسم الأم هنا`);
   $('eMoS').hidden = !l.length; $('eMo').hidden = !!l.length;
-  const cur = bare(v) || (l.length === 1 ? l[0] : ''), all = cur && !l.includes(cur) ? [...l, cur] : l;
-  $('eMoS').innerHTML = (l.length > 1 || !cur ? '<option value="">— غير محدد —</option>' : '') + all.map(w => `<option value="${esc(w)}">${esc(w)}</option>`).join('');
+  const cur = bare(v) || (auto ? l[0] : ''), all = cur && !l.includes(cur) ? [...l, cur] : l;
+  $('eMoS').innerHTML = (!auto || !cur ? '<option value="">— غير محدد —</option>' : '') + all.map(w => `<option value="${esc(w)}">${esc(w)}</option>`).join('');
   $('eMoS').value = cur; $('eMo').value = v;
 }
 /* الزوج/الزوجة الوحيدة تُربط تلقائيًا، فلا نحفظ اسمها إلا إن كان محفوظًا من قبل */
 function eOtherVal() {
   const par = people[$('ePar').value]; if (!par) return '';
   const l = splitSp(par.spouse).map(bare); if (!l.length) return $('eMo').value.trim();
-  const v = $('eMoS').value; return v === bare(eKeep) ? eKeep : l.length === 1 && v === l[0] ? '' : v;
+  const v = $('eMoS').value; const auto = l.length === 1 && !EX.test(par.spouse);
+  return !v ? (l.length ? '؟' : '') : v === bare(eKeep) ? eKeep : auto && v === l[0] ? '' : v;
 }
 $('ePar').addEventListener('change', () => { const p = people[curP]; eOther($('ePar').value === p.parent ? p.mother || '' : ''); });
 $('pUpBtn').addEventListener('click', () => {
