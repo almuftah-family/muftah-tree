@@ -6,7 +6,7 @@
 <title>شجرة عائلة فردان المفتاح</title>
 <meta name="description" content="شجرة عائلة المفتاح: يسجّل كل رب أسرة اسمه واسم زوجته وأبنائه ويربط نفسه بوالده.">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#6b4528">
+<meta name="theme-color" content="#1f3a5f">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -21,7 +21,7 @@ if (!IOS) { const l = document.createElement('link'); l.rel = 'manifest'; l.href
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a120c);--ink:light-dark(#3a2414,#f1e7dc);--soft:light-dark(#7a6150,#bba493);--band:light-dark(#4a2e1c,#2a1b11);--brn:light-dark(#6b4528,#a9805f);--line:light-dark(#8a6446,#7a5940);--card:light-dark(#f6f1ec,#26190f);--acc:#5fae3c;--accInk:#10200a;--leaf:#9fd4a6}
+:root{color-scheme:light dark;--bg:light-dark(#f6f8fb,#0f1723);--ink:light-dark(#17243a,#e8edf4);--soft:light-dark(#566479,#a3b0c2);--band:light-dark(#1f3a5f,#203a5a);--brn:light-dark(#1f3a5f,#d9b872);--line:light-dark(#b9c4d2,#3a4b62);--card:light-dark(#ffffff,#182334);--acc:#c8a04e;--accInk:#1b1607;--accT:light-dark(#855f14,#e0bf78);--leaf:#b9cfae}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -30,7 +30,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 var(--ff);over
 button,input,select{font:inherit;color:inherit}
 header{background:var(--bg);color:var(--ink);padding:28px 16px 18px;text-align:center}
 header .wrap{flex-direction:column;align-items:center!important}
-.soil{background:var(--brn);color:#fbefe3;padding:14px 16px}
+.soil{background:var(--band);color:#f4f7fb;padding:14px 16px}
 .soil .wrap{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
 .wrap{max-width:1100px;margin:0 auto;padding-inline:16px}
 header .wrap{padding:0;display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
@@ -39,7 +39,7 @@ h1{font:700 clamp(36px,8vw,62px)/1.4 var(--ff);margin:0;color:var(--brn)}
 header p{margin:6px auto 0;max-width:60ch}
 .stats{display:flex;gap:26px}
 .stats b{display:block;font:700 26px/1 var(--ff)}
-.stats span{font-size:13px;color:#f0dccb}
+.stats span{font-size:13px;color:#c9d6e6}
 .btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
 .btn.p{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
 .btn.sm{min-height:36px;padding:0 12px;font-size:14px}
@@ -48,7 +48,7 @@ header p{margin:6px auto 0;max-width:60ch}
 .bar input{flex:1 1 220px}
 input,select{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);width:100%}
 #msg{padding:12px 0;color:var(--soft)}
-#msg.err{color:var(--acc);font-weight:600}
+#msg.err{color:var(--accT);font-weight:600}
 /* tree */
 .tree ul{list-style:none;margin:0;padding:0}
 .tree ul ul{margin-inline-start:22px;padding-inline-start:14px;border-inline-start:3px solid var(--line)}
@@ -57,23 +57,23 @@ input,select{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(
 .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .tg{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;flex:none;font-weight:700;line-height:1}
 .tg.no{visibility:hidden}
-.nm{border:2px solid #0000;background:var(--c,var(--leaf));color:#2b1a0e;padding:5px 14px;border-radius:22px 22px 22px 6px;cursor:pointer;font-weight:600;font-size:17px;text-align:start}
+.nm{border:2px solid #0000;background:var(--c,var(--leaf));color:#17243a;padding:5px 14px;border-radius:22px 22px 22px 6px;cursor:pointer;font-weight:600;font-size:17px;text-align:start}
 .nm:hover{border-color:var(--brn)}
-.trunk>.row .nm{background:var(--brn);color:#fff}
+.trunk>.row .nm{background:var(--band);color:#fff}
 .f>.row .nm{border-radius:22px;font-weight:500}
 .dead{font-size:12px;color:var(--soft)}
 .sp{font-size:13px;color:var(--soft)}
 .ct{font-size:12px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:1px 8px;color:var(--soft)}
-.hit>.row .nm{outline:3px solid #d9572b;outline-offset:2px}
+.hit>.row .nm{outline:3px solid #cf4a3c;outline-offset:2px}
 .empty{padding:40px 16px;text-align:center;border:2px dashed var(--line);border-radius:16px;margin:20px 0}
 .empty h2{font:700 26px var(--ff);margin:0 0 6px}
 .legend{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0 0}
-.legend span{background:var(--c);color:#2b1a0e;border-radius:20px;padding:2px 12px;font-size:13px}
+.legend span{background:var(--c);color:#17243a;border-radius:20px;padding:2px 12px;font-size:13px}
 .chk{display:flex;gap:8px;align-items:center;font-weight:500}.chk input{width:20px;min-height:20px;accent-color:var(--acc)}
 /* sheet */
 dialog{border:0;border-radius:18px;padding:0;width:min(560px,94vw);max-height:90vh;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
 dialog::backdrop{background:#0008}
-.dh{background:var(--brn);color:#fff;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:1}
+.dh{background:var(--band);color:#fff;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:1}
 .dh h3{margin:0;font:700 22px var(--ff)}
 .dh button{background:none;border:0;color:#fff;font-size:26px;width:44px;height:44px;cursor:pointer}
 .db{padding:18px 20px;display:grid;gap:16px}
@@ -122,7 +122,7 @@ label{display:grid;gap:6px;font-weight:600;font-size:15px}
 #instBar .x{background:none;border:0;font-size:24px;width:44px;height:44px;cursor:pointer;flex:none}
 body:has(#instBar:not([hidden])){padding-bottom:84px}
 .onr{display:flex;justify-content:space-between;gap:10px;align-items:center}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--acc);margin-inline-end:8px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#3f9d6b;margin-inline-end:8px}
 .gx{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px;align-items:center;font-weight:500}
 .rqp{display:flex;flex-wrap:wrap;gap:12px}
 .rqp figure{margin:0;text-align:center;font-size:13px}.rqp img{width:88px;height:88px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 4px}
@@ -153,7 +153,7 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
       <p class="hint">الشجرة لأفراد العائلة فقط. اكتب اسمك ورقمك، وبعد موافقة المشرف يصلك رابط الدخول على واتساب. يرى المشرف وقت تواجدك في الصفحة.</p>
       <label>اسمك الثلاثي<input id="gName" autocomplete="name" maxlength="80" placeholder="مثال: محمد علي فردان"></label>
       <label>رقم واتساب <span class="hint">لا يراه أحد غير المشرف</span><input id="gPhone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" style="text-align:right"></label>
-      <div id="gErr" class="hint" style="color:var(--acc);font-weight:600"></div>
+      <div id="gErr" class="hint" style="color:var(--accT);font-weight:600"></div>
       <div class="acts"><button class="btn p" type="submit" id="gGo">اطلب الدخول</button></div>
     </div>
     <details id="gPaste"><summary>عندي رابط دخول من المشرف</summary>
@@ -231,7 +231,7 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
       <label>رقم هاتفك <span class="hint">للتواصل معك عند الحاجة — لا يراه أحد غير المشرف</span>
         <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="مثال: 3xxxxxxx أو ‎+9733xxxxxxx" dir="ltr" style="text-align:right">
       </label>
-      <div id="regErr" class="hint" style="color:var(--acc);font-weight:600"></div>
+      <div id="regErr" class="hint" style="color:var(--accT);font-weight:600"></div>
       <div class="acts">
         <button class="btn p" type="submit" id="save">إرسال</button>
         <button class="btn" type="button" data-close>إلغاء</button>
@@ -248,7 +248,7 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
       <p class="hint" style="margin:0">اختر رمز المشرف. لن تُطلب هذه النافذة مرة أخرى، فاحفظ الرمز عندك.</p>
       <label>رمز المشرف <span class="hint">لك وحدك — ٨ أحرف أو أرقام على الأقل</span><input id="sAdm" type="password" autocomplete="new-password"></label>
       <label>أعد كتابة رمز المشرف<input id="sAdm2" type="password" autocomplete="new-password"></label>
-      <div id="sErr" class="hint" style="color:var(--acc);font-weight:600"></div>
+      <div id="sErr" class="hint" style="color:var(--accT);font-weight:600"></div>
       <div class="acts"><button class="btn p" type="submit" id="sGo">حفظ الرمز</button></div>
     </div>
   </form>
@@ -289,7 +289,7 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
         <label>رقم واتساب لاستقبال تنبيه الطلبات <span class="hint">يظهر لكل من يطلب الدخول. اتركه فارغًا لإيقاف التنبيه</span><input id="admPhone" type="tel" inputmode="tel" dir="ltr" style="text-align:right" placeholder="+973xxxxxxxx"></label>
         <div class="acts"><button class="btn p sm" type="button" id="admPhGo">حفظ الرقم</button></div>
       </div>
-      <div id="admErr" class="hint" style="color:var(--acc);font-weight:600"></div>
+      <div id="admErr" class="hint" style="color:var(--accT);font-weight:600"></div>
       <div class="acts"><button class="btn p" type="submit" id="admGo">دخول</button><button class="btn" type="button" id="admOut" hidden>خروج من وضع المشرف</button></div>
     </div>
   </form>
@@ -329,7 +329,7 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
         <div class="acts"><button class="btn p" type="button" id="phSend">إرسال</button><button class="btn" type="button" id="phCancel">إلغاء</button></div>
       </div>
     </div>
-    <div id="pErr" class="hint" style="color:var(--acc);font-weight:600"></div>
+    <div id="pErr" class="hint" style="color:var(--accT);font-weight:600"></div>
     <div class="acts" id="pActs">
       <button class="btn p" type="button" id="pAdd">أضف أبناء / زوجة</button>
       <button class="btn" type="button" id="pPhBtn">إضافة صورة</button>
@@ -359,7 +359,7 @@ const $ = i => document.getElementById(i);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s || '').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim().toLowerCase();
 
-const PAL = ['#7cc24a','#9fd4a6','#f2e49c','#cfc79b','#d8c055','#f3f0b8','#b8d46c','#8fcfc0','#e8c9a0','#c5dba0'];
+const PAL = ['#a9c4dc','#b9cfae','#e5d19c','#dbb5a3','#c5b9d8','#9fcac4','#d8c9b2','#e2bac3','#cdd59c','#b9c2ce'];
 const MALE_LINE = false; // أبناء البنات يُضافون أيضًا
 let colorOf = {}, trunk = new Set(), branches = [];
 let people = {}, kidsOf = {}, open = new Set(), firstLoad = true, loaded = false;
@@ -473,7 +473,7 @@ const okImg = s => /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(s || '') ? 
 const imgs = {}, busy = new Set();           // imgs[id] = { v: نسخة, src }
 const imgOf = p => p && p.photo && imgs[p.id]?.v === p.photo ? imgs[p.id].src : '';
 const canSee = p => !!p && !!p.photo && (p.g !== 'f' || !!admin);   // صور النساء للمشرف فقط
-const SHADOW = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#e6d8ca"/><path d="M50 14c-17 0-27 13-27 30 0 13-3 22-9 30-3 5-5 14-5 26h82c0-12-2-21-5-26-6-8-9-17-9-30 0-17-10-30-27-30z" fill="#6b4528"/><ellipse cx="50" cy="42" rx="15" ry="19" fill="#a98a72"/></svg>');
+const SHADOW = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#d5dde7"/><path d="M50 14c-17 0-27 13-27 30 0 13-3 22-9 30-3 5-5 14-5 26h82c0-12-2-21-5-26-6-8-9-17-9-30 0-17-10-30-27-30z" fill="#1f3a5f"/><ellipse cx="50" cy="42" rx="15" ry="19" fill="#8fa3ba"/></svg>');
 const shaded = p => !!p && !!p.photo && !canSee(p);   // للزوار: ظل بدل صورة المرأة
 const avatar = p => shaded(p) ? `<img class="av" alt="" src="${SHADOW}">` : canSee(p) ? `<img class="av" alt="" data-ph="${esc(p.id)}"${imgOf(p) ? ` src="${imgOf(p)}"` : ''}>` : '';
 const cacheKey = p => `${location.origin}/__tree-photo/${p.id}/${p.photo}`;
@@ -863,7 +863,7 @@ function drawAcc() {
   const wasOpen = $('accList').querySelector('details')?.open;
   $('accList').innerHTML = `<p class="sec">طلبات الدخول${wait.length ? ` (${wait.length})` : ''}</p>${wait.map(card).join('') || '<p class="hint" style="margin:0">لا توجد طلبات دخول.</p>'}
     ${done.length ? `<details${wasOpen ? ' open' : ''}><summary>من لديهم دخول (${done.length})</summary><div class="kids" style="margin-top:8px">${done.map(card).join('')}</div></details>` : ''}
-    <div class="hint" id="accErr" style="color:var(--acc);font-weight:600"></div><p class="sec">طلبات التسجيل والصور</p>`;
+    <div class="hint" id="accErr" style="color:var(--accT);font-weight:600"></div><p class="sec">طلبات التسجيل والصور</p>`;
 }
 $('accList').addEventListener('click', async e => {
   const c = e.target.closest('[data-a]'), b = e.target.closest('[data-aok],[data-adel],[data-send]'); if (!c || !b) return;
@@ -895,7 +895,7 @@ function drawReqs() {
     ${describe(fixed(r)).map(([k, v]) => `<div>${k ? `<span class="hint">${esc(k)}: </span>` : ''}${k === 'جديد' || k === 'موجود' || k === 'صورة لـ' ? `<b>${esc(v)}</b>` : esc(v)}</div>`).join('')}${reqPhotos(fixed(r))}${reqGenders(fixed(r))}
     <div class="hint">الهاتف: <a href="${wa(r.phone)}" target="_blank" rel="noopener" dir="ltr">+${esc(r.phone)}</a> · ${esc(new Date(r.created_at).toLocaleString('ar'))}</div>
     <div class="acts"><button class="btn p sm" data-ok type="button">موافقة</button><button class="btn sm" data-no type="button">رفض</button></div>
-    <div class="hint" data-e style="color:var(--acc);font-weight:600"></div></div>`).join('') : '<p class="hint">لا توجد طلبات جديدة.</p>';
+    <div class="hint" data-e style="color:var(--accT);font-weight:600"></div></div>`).join('') : '<p class="hint">لا توجد طلبات جديدة.</p>';
   loadPhotos();
 }
 let seen = '';
