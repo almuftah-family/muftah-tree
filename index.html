@@ -123,6 +123,12 @@ label{display:grid;gap:6px;font-weight:600;font-size:15px}
 body:has(#instBar:not([hidden])){padding-bottom:84px}
 .onr{display:flex;justify-content:space-between;gap:10px;align-items:center}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#3f9d6b;margin-inline-end:8px}
+.ord{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ord li{display:grid;grid-template-columns:28px minmax(0,1fr) 44px 44px;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:6px 10px;background:var(--card)}
+.ord li>b{color:var(--soft);text-align:center}
+.ord small{display:block;color:var(--soft);font-size:13px}
+.ord button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;font-size:16px}
+.ord button:disabled{opacity:.3;cursor:default}
 .gx{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px;align-items:center;font-weight:500}
 .rqp{display:flex;flex-wrap:wrap;gap:12px}
 .rqp figure{margin:0;text-align:center;font-size:13px}.rqp img{width:88px;height:88px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 4px}
@@ -221,7 +227,7 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
       </div>
 
       <div id="kidsBox">
-        <div style="font-weight:600;font-size:15px;margin-bottom:6px">الأبناء والبنات</div>
+        <div style="font-weight:600;font-size:15px;margin-bottom:6px">الأبناء والبنات <span class="hint">ابدأ بالأكبر سنًا</span></div>
         <div class="hint" id="haveKids" hidden></div>
         <div class="hint" id="moHint" style="margin-bottom:6px" hidden></div>
         <div class="kids" id="kids"></div>
@@ -335,9 +341,22 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
       <button class="btn" type="button" id="pPhBtn">إضافة صورة</button>
       <button class="btn" type="button" id="pPhDel">حذف الصورة</button>
       <button class="btn" type="button" id="pEditBtn">تعديل</button>
+      <button class="btn" type="button" id="pOrdK">ترتيب الأبناء حسب السن</button>
+      <button class="btn" type="button" id="pOrdS">ترتيب الإخوة حسب السن</button>
       <button class="btn" type="button" id="pUpBtn">إضافة والده (جد أعلى)</button>
       <button class="btn" type="button" id="pDel">حذف</button>
     </div>
+  </div>
+</dialog>
+
+<!-- order siblings (admin) -->
+<dialog id="ord">
+  <div class="dh"><h3 id="ordT">الترتيب حسب السن</h3><button type="button" data-close aria-label="إغلاق">×</button></div>
+  <div class="db">
+    <div class="hint">الأول هو الأكبر سنًا، والأخير هو الأصغر. حرّك كل اسم بالسهمين ثم احفظ.</div>
+    <ol class="ord" id="ordL"></ol>
+    <div id="ordE" class="hint" role="status" style="color:var(--accT);font-weight:600"></div>
+    <div class="acts"><button class="btn p" type="button" id="ordSave">حفظ الترتيب</button><button class="btn" type="button" data-close>إلغاء</button></div>
   </div>
 </dialog>
 
@@ -377,7 +396,7 @@ function takeKey() {
 if (store.get('tree-key')) H['x-tree-key'] = store.get('tree-key');
 takeKey();
 const ERR = {
-  bad_code: 'رمز العائلة غير صحيح.', bad_admin: 'هذه العملية تحتاج رمز المشرف.', duplicate: 'هذا الاسم مسجّل مسبقًا تحت الوالد نفسه — اختر «اسمي موجود في الشجرة».',
+  bad_code: 'رمز العائلة غير صحيح.', stale: 'تغيّرت قائمة الإخوة أثناء الترتيب. أغلق النافذة وافتحها من جديد.', bad_admin: 'هذه العملية تحتاج رمز المشرف.', duplicate: 'هذا الاسم مسجّل مسبقًا تحت الوالد نفسه — اختر «اسمي موجود في الشجرة».',
   bad_parent: 'اختر والدًا أو والدة موجودًا في الشجرة.', name_required: 'اكتب الاسم.', not_found: 'لم يعد هذا الاسم موجودًا — حدّث الصفحة.',
   already_set: 'تم تعيين الرمزين مسبقًا.', weak_codes: 'رمز المشرف ٨ أحرف أو أرقام على الأقل.',
   no_access: 'انتهى دخولك — اطلب رابطًا جديدًا من المشرف.', bad_photo: 'تعذّر قبول هذه الصورة، جرّب صورة أخرى.', bad_phone: 'رقم الهاتف غير صحيح.', too_many_requests: 'وصلت طلبات كثيرة من هذا الرقم — انتظر مراجعة المشرف.', too_long: 'النص طويل جدًا.',
@@ -955,10 +974,40 @@ function showPerson(id) {
   ].filter(r => r[1]);
   $('pKv').innerHTML = rows.map(([k, v]) => `<div><span>${k}: </span>${esc(v)}</div>`).join('')
     + (admin && phones[id] ? `<div><span>الهاتف: </span><a href="${wa(phones[id])}" target="_blank" rel="noopener" dir="ltr">+${esc(phones[id])}</a></div>` : '');
+  $('pOrdK').hidden = !admin || ks.length < 2; $('pOrdS').hidden = !admin || !par || (kidsOf[p.parent] || []).length < 2;
   $('pDel').hidden = !admin || ks.length > 0;
   $('pAdd').textContent = MALE_LINE && p.g === 'f' ? 'إضافة الزوج' : 'أضف أبناء / زوجة';
   $('per').showModal();
 }
+/* ترتيب الإخوة: الأول هو الأكبر */
+let ordP = '', ordIds = [];
+function openOrd(id) {
+  ordP = id; ordIds = (kidsOf[id] || []).map(k => k.id);
+  $('ordT').textContent = `ترتيب أبناء ${people[id].name}`; $('ordE').textContent = '';
+  $('per').close(); drawOrd(); $('ord').showModal();
+}
+function drawOrd() {
+  const n = ordIds.length, many = new Set(ordIds.map(i => other(people[i]))).size > 1, f = people[ordP].g === 'f';
+  $('ordL').innerHTML = ordIds.map((id, i) => {
+    const k = people[id], o = many ? other(k) : '';
+    const note = [i === 0 ? 'الأكبر سنًا' : i === n - 1 ? 'الأصغر سنًا' : '', o ? `${f ? 'الأب' : 'الأم'}: ${o}` : ''].filter(Boolean).join(' — ');
+    return `<li><b>${i + 1}</b><span>${esc(k.name)}${note ? `<small>${esc(note)}</small>` : ''}</span><button type="button" data-o="${i}" data-d="-1" aria-label="تقديم ${esc(k.name)}" ${i ? '' : 'disabled'}>▲</button><button type="button" data-o="${i}" data-d="1" aria-label="تأخير ${esc(k.name)}" ${i < n - 1 ? '' : 'disabled'}>▼</button></li>`;
+  }).join('');
+}
+$('ordL').addEventListener('click', e => {
+  const b = e.target.closest('[data-o]'); if (!b) return;
+  const i = +b.dataset.o, d = b.dataset.d, j = i + +d;
+  [ordIds[i], ordIds[j]] = [ordIds[j], ordIds[i]]; drawOrd();
+  const go = $('ordL').querySelector(`[data-o="${j}"][data-d="${d}"]`); (go.disabled ? $('ordL').querySelector(`[data-o="${j}"]:not(:disabled)`) : go)?.focus();
+});
+$('ordSave').addEventListener('click', async () => {
+  $('ordSave').disabled = true; $('ordE').textContent = 'جارٍ الحفظ…';
+  try { await rpc('tree_admin_order', { p_code: admin, p_parent: ordP, p_ids: ordIds }); open.add(ordP); await refresh(); $('ord').close(); }
+  catch (x) { $('ordE').textContent = x.message; }
+  finally { $('ordSave').disabled = false; }
+});
+$('pOrdK').addEventListener('click', () => openOrd(curP));
+$('pOrdS').addEventListener('click', () => openOrd(people[curP].parent));
 $('pAdd').addEventListener('click', () => { $('per').close(); openReg('exist', curP); });
 let newPh = '';
 $('pPhBtn').addEventListener('click', async () => {
