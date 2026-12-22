@@ -67,8 +67,13 @@ input,select{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(
 .hit>.row .nm{outline:3px solid #cf4a3c;outline-offset:2px}
 .empty{padding:40px 16px;text-align:center;border:2px dashed var(--line);border-radius:16px;margin:20px 0}
 .empty h2{font:700 26px var(--ff);margin:0 0 6px}
-.legend{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0 0}
-.legend span{background:var(--c);color:#17243a;border-radius:20px;padding:2px 12px;font-size:13px}
+.brs{display:grid;gap:8px}
+.brs div{display:flex;flex-wrap:wrap;gap:8px}
+.brs button{min-height:44px;border:1px solid var(--line);border-inline-start:5px solid var(--c);border-radius:10px;background:var(--card);padding:4px 14px;cursor:pointer;font-weight:600}
+.brs button:hover{border-color:var(--c)}
+.brs button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tree .row{scroll-margin-top:var(--barh,140px)}
+.here>.row .nm{outline:3px solid var(--acc);outline-offset:2px}
 .chk{display:flex;gap:8px;align-items:center;font-weight:500}.chk input{width:20px;min-height:20px;accent-color:var(--acc)}
 /* sheet */
 dialog{border:0;border-radius:18px;padding:0;width:min(560px,94vw);max-height:90vh;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
@@ -110,7 +115,7 @@ label{display:grid;gap:6px;font-weight:600;font-size:15px}
 .ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .ph img{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none}
 .kid .ph button,.ph button{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;font-size:14px}
-.locked .soil,.locked .bar,.locked #legend,.locked #tree,.locked #noteTxt,.locked #openHint{display:none!important}
+.locked .soil,.locked .bar,.locked #tree,.locked #noteTxt,.locked #openHint{display:none!important}
 #gate{max-width:460px;margin:24px auto;border:1px solid var(--line);border-radius:18px;padding:20px;display:grid;gap:14px;background:var(--card)}
 #gate h2{margin:0;font:700 24px var(--ff)}#gate p{margin:0}
 .acx{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px}
@@ -179,10 +184,10 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
   </form>
   <div class="bar">
     <input id="q" type="search" placeholder="ابحث عن اسم…" aria-label="بحث في الشجرة">
-    <button class="btn sm" id="openAll" type="button">فتح الكل</button>
+    <button class="btn" type="button" id="brBtn" hidden>الفروع</button>
+      <button class="btn sm" id="openAll" type="button">فتح الكل</button>
     <button class="btn sm" id="closeAll" type="button">طي الكل</button>
   </div>
-  <div class="legend" id="legend"></div>
   <div id="msg">جارٍ تحميل الشجرة…</div>
   <div class="tree" id="tree"></div>
   <p class="note"><button class="btn sm" type="button" id="admBtn">دخول المشرف</button> <button class="btn sm" type="button" id="instBtn" hidden>ثبّت الشجرة كتطبيق</button><span id="noteTxt"><br><br>اضغط على أي اسم لعرض نسبه الكامل وإضافة أبنائه أو تعديل بياناته. تضم الشجرة أبناء وبنات عائلة المفتاح، وأبناء البنات أيضًا.</span></p>
@@ -359,6 +364,12 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
     <div id="ordE" class="hint" role="status" style="color:var(--accT);font-weight:600"></div>
     <div class="acts"><button class="btn p" type="button" id="ordSave">حفظ الترتيب</button><button class="btn" type="button" data-close>إلغاء</button></div>
   </div>
+</dialog>
+
+<!-- branches -->
+<dialog id="brD">
+  <div class="dh"><h3>الفروع</h3><button type="button" data-close aria-label="إغلاق">×</button></div>
+  <div class="db"><div class="hint">اضغط الاسم للانتقال إلى فرعه في الشجرة.</div><div id="brL" style="display:grid;gap:18px"></div></div>
 </dialog>
 
 <!-- photo crop -->
@@ -666,13 +677,28 @@ function render() {
   const roots = kidsOf[''] || [];
   $('tree').innerHTML = roots.length ? `<ul>${roots.map(node).join('')}</ul>` :
     (loaded ? `<div class="empty"><h2>الشجرة فارغة</h2><p>ابدأ بتسجيل الجد الأكبر، ثم يضيف كل رب أسرة نفسه تحت والده.</p><button class="btn p" type="button" id="startRoot">ابدأ الشجرة</button></div>` : '');
-  const fam = branches.filter(b => (kidsOf[b.id] || []).length);   // من لديه أبناء مسجّلون فقط
-  $('legend').innerHTML = fam.length > 1 ? fam.map(b => `<span style="--c:${colorOf[b.id]}">أبناء ${esc(b.name)} ${esc(people[b.parent]?.name || '')}</span>`).join('') : '';
+  $('brBtn').hidden = !fams2().length;
   if (q) $('msg').textContent = hits.size ? `${hits.size} نتيجة` : 'لا توجد نتائج';
   else if (loaded) $('msg').textContent = '';
   loadPhotos();
 }
 
+/* زر الفروع: من لديه أبناء مسجّلون فقط، مجمّعين تحت اسم والدهم */
+const fams2 = () => branches.filter(b => (kidsOf[b.id] || []).length);
+$('brBtn').addEventListener('click', () => {
+  const by = new Map(); for (const b of fams2()) by.set(b.parent, [...(by.get(b.parent) || []), b]);
+  $('brL').innerHTML = [...by].map(([p, l]) => `<section class="brs"><p class="sec">أبناء ${esc(people[p]?.name || '')}</p><div>${l.map(b => `<button type="button" data-b="${esc(b.id)}" style="--c:${colorOf[b.id]}">${esc(b.name)}</button>`).join('')}</div></section>`).join('');
+  $('brD').showModal(); $('brD').scrollTop = 0;
+});
+$('brL').addEventListener('click', e => {
+  const b = e.target.closest('[data-b]'); if (!b) return;
+  const id = b.dataset.b; $('brD').close(); if (!people[id]) return;
+  $('q').value = ''; chain(id).forEach(a => open.add(a.id)); render();
+  const li = [...$('tree').querySelectorAll('[data-p]')].find(x => x.dataset.p === id)?.closest('li'); if (!li) return;
+  document.documentElement.style.setProperty('--barh', document.querySelector('.bar').offsetHeight + 12 + 'px');
+  li.firstElementChild.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  li.classList.add('here'); setTimeout(() => li.classList.remove('here'), 2500);
+});
 $('tree').addEventListener('click', e => {
   const t = e.target.closest('[data-t]'), n = e.target.closest('[data-p]');
   if (t) { const id = t.dataset.t; open.has(id) ? open.delete(id) : open.add(id); render(); }
