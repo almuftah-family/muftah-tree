@@ -308,7 +308,7 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
         <label class="chk"><input type="checkbox" id="eDead"><span id="eDeadT"> متوفى (رحمه الله)</span></label>
         <label><span id="eParT">الوالد</span> <span class="hint">غيّره لنقل هذا الشخص وكل ذريته إلى فرع آخر</span><select id="ePar"></select></label>
         <label>الجنس<select id="eG"><option value="m">ذكر</option><option value="f">أنثى</option></select></label>
-        <div><div id="eSpT" style="font-weight:600;font-size:15px;margin-bottom:6px">الزوجة</div>
+        <div><div style="font-weight:600;font-size:15px;margin-bottom:6px"><span id="eSpT">الزوجة</span> <span class="hint">حالة الطلاق لا يراها إلا المشرف</span></div>
           <div class="kids" id="eWives"></div>
           <button class="btn sm" type="button" id="eAddWife" style="margin-top:8px">+ إضافة زوجة أخرى</button></div>
         <label id="eMoBox"><span id="eMoT">الأم</span> <span class="hint" id="eMoH"></span><select id="eMoS"></select><input id="eMo" autocomplete="off"></label>
@@ -399,6 +399,8 @@ async function load() {
   }
   const next = {};
   for (const p of all) next[p.id] = { ...p, parent: p.parent || '', ts: Number(p.ts) };
+  // حالة الطلاق محفوظة في جدول مقفل، ولا تصل إلا للمشرف
+  if (admin) { try { for (const r of await rpc('tree_admin_spouses', { p_code: admin }) || []) if (next[r.person_id]) next[r.person_id].spouse = r.spouse; } catch {} }
   people = next; loaded = true; $('msg').className = '';
   render();
   if ($('reg').open) pickList();
@@ -674,14 +676,14 @@ function kidRow(name = '', g = 'm') {
 }
 /* الزوجات */
 const RIP = /\(رحم(?:ه|ها) الله\)/, EX = /\((سابقة|منفصلة)\)/;
-const bare = n => String(n || '').replace(RIP, '').replace(EX, '').trim();
+const bare = n => String(n || '').replace(RIP, '').replace(EX, '').replace(/\s+/g, ' ').trim();
 const splitSp = str => String(str || '').split(/\s*[،,]\s*/).filter(Boolean);
 const wifeNames = () => [...$('wives').querySelectorAll('.wife')].map(d => d.querySelector('input').value.trim()).filter(Boolean);
-const wivesStr = box => [...box.querySelectorAll('.wife')].map(d => { const n = d.querySelector('input').value.trim(); const st = d.querySelector('.st').value; return n && n + (st ? ` (${st})` : '') + (d.querySelector('[type=checkbox]').checked ? ' (رحمها الله)' : ''); }).filter(Boolean).join('، ');
+const wivesStr = box => [...box.querySelectorAll('.wife')].map(d => { const n = d.querySelector('input').value.trim(); const st = d.querySelector('.st').value; return n && n + (st ? ` (${st})` : d.dataset.ex ? ' (قائم)' : '') + (d.querySelector('[type=checkbox]').checked ? ' (رحمها الله)' : ''); }).filter(Boolean).join('، ');
 function wifeRow(v = '') {
   const d = document.createElement('div'); d.className = 'wife';
   d.innerHTML = `<input aria-label="اسم الزوجة" placeholder="الاسم" autocomplete="off"><button type="button" aria-label="حذف">×</button><div class="kx"><select class="st" aria-label="حالة الزواج"><option value="">زواج قائم</option><option value="سابقة">زوجة سابقة</option><option value="منفصلة">منفصلة</option></select><label class="chk s"><input type="checkbox" class="wd"> متوفاة</label></div>`;
-  d.querySelector('input').value = bare(v); d.querySelector('.wd').checked = RIP.test(v); d.querySelector('.st').value = (v.match(EX) || [])[1] || '';
+  d.querySelector('input').value = bare(v); d.querySelector('.wd').checked = RIP.test(v); d.querySelector('.st').value = d.dataset.ex = (v.match(EX) || [])[1] || '';
   d.querySelector('input').addEventListener('input', syncWives);
   d.querySelector('button').addEventListener('click', () => { d.remove(); if (!$('wives').children.length) wifeRow(); syncWives(); });
   $('wives').append(d); syncWives();
@@ -689,7 +691,7 @@ function wifeRow(v = '') {
 function setWives(str) {
   $('wives').innerHTML = '';
   const list = splitSp(str);
-  (list.length ? list : ['']).forEach(wifeRow); syncWives();
+  (list.length ? list : ['']).forEach(v => wifeRow(v)); syncWives();
 }
 /* كلمات الزوج/الزوجة حسب جنس صاحب البيانات */
 function spWords(box, btn, title, f) {
@@ -707,7 +709,7 @@ $('kids').addEventListener('change', e => { if (e.target.matches('.kid > select'
 function kidDead(d) { d.querySelector('.kd').nextSibling.textContent = d.querySelector('select').value === 'f' ? ' متوفاة' : ' متوفى'; }
 function syncWives() {
   const f = headF(); spWords($('wives'), $('addWife'), $('spT'), f);
-  $('spH').textContent = f ? 'اختياري — إن كان لها أكثر من زوج أضف كل واحد في سطر' : 'اختياري — إن كان له أكثر من زوجة أضف كل واحدة في سطر';
+  $('spH').textContent = f ? 'اختياري — إن كان لها أكثر من زوج أضف كل واحد في سطر. حالة الطلاق لا يراها إلا المشرف' : 'اختياري — إن كان له أكثر من زوجة أضف كل واحدة في سطر. حالة الطلاق لا يراها إلا المشرف';
   $('selfDeadT').textContent = deadTxt($('selfG').value === 'f');
   $('moHint').textContent = f ? 'لها أكثر من زوج: اختر أب كل ابن من القائمة تحت اسمه.' : 'له أكثر من زوجة: اختر أم كل ابن من القائمة تحت اسمه.';
   const ws = wifeNames(); $('spouse').value = wivesStr($('wives'));
@@ -724,13 +726,13 @@ function syncWives() {
 function eWifeRow(v = '') {
   const d = document.createElement('div'); d.className = 'wife';
   d.innerHTML = `<input aria-label="اسم الزوجة" placeholder="الاسم" autocomplete="off"><button type="button" aria-label="حذف">×</button><div class="kx"><select class="st" aria-label="حالة الزواج"><option value="">زواج قائم</option><option value="سابقة">زوجة سابقة</option><option value="منفصلة">منفصلة</option></select><label class="chk s"><input type="checkbox"> متوفاة</label></div>`;
-  d.querySelector('input').value = bare(v); d.querySelector('[type=checkbox]').checked = RIP.test(v); d.querySelector('.st').value = (v.match(EX) || [])[1] || '';
+  d.querySelector('input').value = bare(v); d.querySelector('[type=checkbox]').checked = RIP.test(v); d.querySelector('.st').value = d.dataset.ex = (v.match(EX) || [])[1] || '';
   d.querySelector('button').addEventListener('click', () => { d.remove(); if (!$('eWives').children.length) eWifeRow(); });
   $('eWives').append(d); eWords();
 }
 function eWords() { $('eDeadT').textContent = deadTxt($('eG').value === 'f'); spWords($('eWives'), $('eAddWife'), $('eSpT'), $('eG').value === 'f'); }
 $('eG').addEventListener('change', eWords);
-function eSetWives(str) { $('eWives').innerHTML = ''; const l = splitSp(str); (l.length ? l : ['']).forEach(eWifeRow); }
+function eSetWives(str) { $('eWives').innerHTML = ''; const l = splitSp(str); (l.length ? l : ['']).forEach(v => eWifeRow(v)); }
 $('eAddWife').addEventListener('click', () => { eWifeRow(); $('eWives').lastElementChild.querySelector('input').focus(); });
 $('addWife').addEventListener('click', () => { wifeRow(); $('wives').lastElementChild.querySelector('input').focus(); });
 $('addKid').addEventListener('click', () => { kidRow(); $('kids').lastElementChild.querySelector('input').focus(); });
@@ -913,7 +915,7 @@ async function loadAdmin(light) {
     acc = await rpc('tree_admin_access', { p_code: admin }) || [];
     reqs = await rpc('tree_admin_requests', { p_code: admin }) || [];
     phones = Object.fromEntries((await rpc('tree_admin_contacts', { p_code: admin }) || []).map(c => [c.person_id, c.phone]));
-  } catch (x) { if (/المشرف/.test(x.message)) { admin = ''; store.set('tree-admin', ''); admUI(); render(); } }
+  } catch (x) { if (/المشرف/.test(x.message)) { admin = ''; store.set('tree-admin', ''); admUI(); refresh(); } }
   drawReqs();
 }
 $('reqBtn').addEventListener('click', () => { drawReqs(); $('reqs').showModal(); loadAdmin(); });
