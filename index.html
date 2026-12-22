@@ -666,7 +666,8 @@ function render() {
   const roots = kidsOf[''] || [];
   $('tree').innerHTML = roots.length ? `<ul>${roots.map(node).join('')}</ul>` :
     (loaded ? `<div class="empty"><h2>الشجرة فارغة</h2><p>ابدأ بتسجيل الجد الأكبر، ثم يضيف كل رب أسرة نفسه تحت والده.</p><button class="btn p" type="button" id="startRoot">ابدأ الشجرة</button></div>` : '');
-  $('legend').innerHTML = branches.length > 1 ? branches.map(b => `<span style="--c:${colorOf[b.id]}">أبناء ${esc(b.name)} ${esc(people[b.parent]?.name || '')}</span>`).join('') : '';
+  const fam = branches.filter(b => (kidsOf[b.id] || []).length);   // من لديه أبناء مسجّلون فقط
+  $('legend').innerHTML = fam.length > 1 ? fam.map(b => `<span style="--c:${colorOf[b.id]}">أبناء ${esc(b.name)} ${esc(people[b.parent]?.name || '')}</span>`).join('') : '';
   if (q) $('msg').textContent = hits.size ? `${hits.size} نتيجة` : 'لا توجد نتائج';
   else if (loaded) $('msg').textContent = '';
   loadPhotos();
