@@ -119,6 +119,8 @@ label{display:grid;gap:6px;font-weight:600;font-size:15px}
 #instBar .btn.p{flex:1;max-width:420px;margin-inline:auto}
 #instBar .x{background:none;border:0;font-size:24px;width:44px;height:44px;cursor:pointer;flex:none}
 body:has(#instBar:not([hidden])){padding-bottom:84px}
+.onr{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--acc);margin-inline-end:8px}
 .gx{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px;align-items:center;font-weight:500}
 .rqp{display:flex;flex-wrap:wrap;gap:12px}
 .rqp figure{margin:0;text-align:center;font-size:13px}.rqp img{width:88px;height:88px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 4px}
@@ -139,14 +141,14 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
 </header>
 <div class="soil"><div class="wrap">
   <div class="stats" id="stats"></div>
-  <div class="acts"><button class="btn" id="reqBtn" type="button" hidden>الطلبات</button><button class="btn p" id="addBtn" type="button">سجّل أسرتك</button></div>
+  <div class="acts"><button class="btn" id="onBtn" type="button" hidden>المتواجدون الآن</button><button class="btn" id="reqBtn" type="button" hidden>الطلبات</button><button class="btn p" id="addBtn" type="button">سجّل أسرتك</button></div>
 </div></div>
 
 <main class="wrap">
   <form id="gate" hidden>
     <h2>الدخول إلى الشجرة</h2>
     <div id="gAsk" style="display:grid;gap:14px">
-      <p class="hint">الشجرة لأفراد العائلة فقط. اكتب اسمك ورقمك، وبعد موافقة المشرف يصلك رابط الدخول على واتساب.</p>
+      <p class="hint">الشجرة لأفراد العائلة فقط. اكتب اسمك ورقمك، وبعد موافقة المشرف يصلك رابط الدخول على واتساب. يرى المشرف وقت تواجدك في الصفحة.</p>
       <label>اسمك الثلاثي<input id="gName" autocomplete="name" maxlength="80" placeholder="مثال: محمد علي فردان"></label>
       <label>رقم واتساب <span class="hint">لا يراه أحد غير المشرف</span><input id="gPhone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" style="text-align:right"></label>
       <div id="gErr" class="hint" style="color:var(--acc);font-weight:600"></div>
@@ -251,6 +253,12 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
 </dialog>
 
 <div id="instBar" hidden><img src="icon-192.png" alt=""><button class="btn p" type="button" id="instBig">ثبّت التطبيق على شاشة الهاتف</button><button class="x" type="button" id="instX" aria-label="إخفاء">×</button></div>
+
+<!-- online (admin) -->
+<dialog id="online">
+  <div class="dh"><h3>المتواجدون الآن</h3><button type="button" data-close aria-label="إغلاق">×</button></div>
+  <div class="db" id="onList"></div>
+</dialog>
 
 <!-- install -->
 <dialog id="inst">
@@ -411,7 +419,7 @@ async function enter() {
     }
     if (me.phone && !store.get('tree-phone')) store.set('tree-phone', me.phone);
     store.set('tree-asked', ''); document.body.classList.remove('locked'); $('gate').hidden = true; $('instBtn').hidden = standalone(); $('instBar').hidden = standalone() || !!store.get('tree-inst');
-    await refresh();
+    await refresh(); ping();
   } catch (x) {
     if (/المشرف/.test(x.message)) { admin = ''; store.set('tree-admin', ''); admUI(); return enter(); }
     $('msg').className = 'err'; $('msg').textContent = 'تعذّر الاتصال — تأكد من الإنترنت ثم حدّث الصفحة.'; }
@@ -841,6 +849,21 @@ $('accList').addEventListener('click', async e => {
   try { await rpc('tree_admin_access_set', { p_code: admin, p_id: c.dataset.a, p_do: act }); await loadAdmin(); }
   catch (x) { $('accErr').textContent = x.message; }
 });
+/* المتواجدون: كل زائر معتمد يرسل إشارة كل ٤٥ ثانية ما دامت الصفحة ظاهرة أمامه */
+const ping = () => { if (loaded && !document.hidden && !admin) rpc('tree_ping', {}).catch(() => {}); };
+const agoTxt = s => s < 3600 ? `قبل ${Math.max(1, Math.round(s / 60))} دقيقة` : s < 86400 ? `قبل ${Math.round(s / 3600)} ساعة` : `قبل ${Math.round(s / 86400)} يوم`;
+async function loadOnline() {
+  $('onBtn').hidden = !admin; if (!admin || document.hidden) return;
+  let l; try { l = await rpc('tree_admin_online', { p_code: admin }) || []; } catch { return; }
+  const now = l.filter(p => p.ago < 100), was = l.filter(p => p.ago >= 100);
+  $('onBtn').textContent = `المتواجدون الآن (${now.length})`;
+  const row = (p, t) => `<div class="onr"><span>${t ? '' : '<span class="dot"></span>'}<b>${esc(p.name)}</b> <span class="hint" dir="ltr">+${esc(p.phone)}</span></span>${t ? `<span class="hint">${t}</span>` : ''}</div>`;
+  $('onList').innerHTML = (now.map(p => row(p)).join('') || '<p class="hint" style="margin:0">لا يوجد أحد في الصفحة الآن.</p>')
+    + (was.length ? `<p class="sec">آخر ظهور</p>${was.map(p => row(p, agoTxt(p.ago))).join('')}` : '');
+}
+$('onBtn').addEventListener('click', () => { loadOnline(); $('online').showModal(); });
+setInterval(ping, 45000); setInterval(loadOnline, 30000);
+document.addEventListener('visibilitychange', () => { ping(); loadOnline(); });
 function drawReqs() {
   $('reqBtn').hidden = !admin; drawAcc();
   const n = reqs.length + acc.filter(a => !a.ok || a.again).length;
@@ -854,6 +877,7 @@ function drawReqs() {
 }
 let seen = '';
 async function loadAdmin(light) {
+  if (light !== true) loadOnline();
   if (!admin) { reqs = []; phones = {}; acc = []; seen = ''; drawReqs(); return; }
   try {
     const sig = await rpc('tree_admin_pending', { p_code: admin });
