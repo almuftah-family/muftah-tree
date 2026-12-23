@@ -46,6 +46,10 @@ header p{margin:6px auto 0;max-width:60ch}
 .btn:focus-visible,input:focus-visible,select:focus-visible,.nm:focus-visible,.tg:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:16px 0;position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
 .bar input{flex:1 1 220px}
+.ftabs{display:flex;gap:8px;overflow-x:auto;padding:16px 4px 4px;scrollbar-width:thin}
+.ftabs[hidden]{display:none}
+.ftabs .btn{flex:none;white-space:nowrap}
+.ftabs .btn[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
 input,select{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);width:100%}
 #msg{padding:12px 0;color:var(--soft)}
 #msg.err{color:var(--accT);font-weight:600}
@@ -197,6 +201,7 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
       <div class="acts"><button class="btn sm" type="button" id="gAgain">تعديل الاسم أو الرقم</button></div>
     </div>
   </form>
+  <div class="ftabs" id="fTabs" role="group" aria-label="العوائل" hidden></div>
   <div class="bar">
     <input id="q" type="search" placeholder="ابحث عن اسم…" aria-label="بحث في الشجرة">
     <button class="btn" type="button" id="brBtn" hidden>الفروع</button>
@@ -474,7 +479,7 @@ async function rpc(fn, args) {
   return t ? JSON.parse(t) : null;
 }
 async function load() {
-  const all = [];
+  const all = [], want = fam.id;
   for (let from = 0; ; from += 1000) {
     const r = await fetch(`${C.url}/rest/v1/people?select=id,name,g,parent,spouse,dead,ts,mother,photo${admin && fam.id ? '&family=eq.' + fam.id : ''}&order=ts.asc,id.asc`, { headers: { ...H, Range: `${from}-${from + 999}`, 'Range-Unit': 'items' } });
     if (!r.ok) throw new Error('load');
@@ -485,6 +490,7 @@ async function load() {
   for (const p of all) next[p.id] = { ...p, parent: p.parent || '', ts: Number(p.ts) };
   // حالة الطلاق محفوظة في جدول مقفل، ولا تصل إلا للمشرف
   if (admin) { try { for (const r of await rpc('tree_admin_spouses', { p_code: admin }) || []) if (next[r.person_id]) next[r.person_id].spouse = r.spouse; } catch {} }
+  if (want !== fam.id) return;   // انتقل المشرف إلى عائلة أخرى أثناء التحميل
   people = next; dups = {}; await loadSpouses(); loaded = true; $('msg').className = '';
   render();
   if ($('reg').open) pickList();
@@ -495,13 +501,15 @@ let fam = { id: '', name: HOME }, fams = [], gFams = [];
 const famName = i => fams.find(f => f.id === i)?.name || fam.name;
 function famTitle(t) { $('famT').textContent = t; document.title = t === 'شجرة العوائل' ? t : 'شجرة ' + t; }
 async function loadFams() {
-  $('famBtn').hidden = !admin; if (!admin) { fams = []; return; }
+  $('famBtn').hidden = !admin; if (!admin) { fams = []; $('fTabs').hidden = true; return; }
   try { fams = await rpc('tree_admin_families', { p_code: admin }) || []; } catch { return; }
   const f = fams.find(x => x.id === store.get('tree-fam')) || fams[0]; if (f) fam = { id: f.id, name: f.name };
   drawFams();
 }
 function drawFams() {
-  $('famBtn').textContent = fams.length > 1 ? `العائلة: ${fam.name}` : 'العوائل';
+  $('fTabs').hidden = !admin || fams.length < 2;
+  $('fTabs').innerHTML = fams.map(f => `<button class="btn" type="button" data-ft="${esc(f.id)}" aria-pressed="${f.id === fam.id}">${esc(f.name)}</button>`).join('');
+  $('fTabs').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('famL').innerHTML = fams.map(f => `<div class="acx" data-f="${esc(f.id)}"><div><b>${esc(f.name)}</b> <span class="hint">${f.people} فرد · ${f.open ? 'التسجيل مفتوح' : 'التسجيل مغلق'}${f.id === fam.id ? ' · معروضة الآن' : ''}</span></div>
     <div class="acts">${f.id === fam.id ? '' : '<button class="btn p sm" type="button" data-fd="show">عرض الشجرة</button>'}<button class="btn sm" type="button" data-fd="open">${f.open ? 'إغلاق التسجيل' : 'فتح التسجيل'}</button><button class="btn sm" type="button" data-fd="name">تعديل الاسم</button>${f.people || f.visitors || f.id === fams[0].id ? '' : '<button class="btn sm" type="button" data-fd="del">حذف</button>'}</div></div>`).join('');
 }
@@ -509,9 +517,12 @@ let famEdit = '';
 function famForm(id = '') { famEdit = id; $('famN').value = id ? famName(id) : ''; $('famFT').textContent = id ? 'تعديل اسم العائلة' : 'إضافة عائلة'; $('famGo').textContent = id ? 'حفظ الاسم' : 'إضافة'; $('famNo').hidden = !id; $('famE').textContent = ''; }
 async function showFam(id) {
   store.set('tree-fam', id); fam = { id, name: famName(id) }; open = new Set(); firstLoad = true; $('q').value = '';
-  famTitle('عائلة ' + fam.name); $('fams').close(); await refresh(); drawFams(); drawReqs();
+  famTitle('عائلة ' + fam.name); $('fams').close(); drawFams();
+  $('tree').innerHTML = ''; $('msg').className = ''; $('msg').textContent = 'جارٍ تحميل الشجرة…';
+  await refresh(); drawReqs();
 }
 $('famBtn').addEventListener('click', () => { famForm(); drawFams(); $('fams').showModal(); loadFams(); });
+$('fTabs').addEventListener('click', e => { const b = e.target.closest('[data-ft]'); if (b && b.dataset.ft !== fam.id) { const id = b.dataset.ft; showFam(id); $('fTabs').querySelector(`[data-ft="${id}"]`)?.focus(); } });
 $('famNo').addEventListener('click', () => famForm());
 $('famL').addEventListener('click', async e => {
   const b = e.target.closest('[data-fd]'), f = b && fams.find(x => x.id === b.closest('[data-f]').dataset.f); if (!f) return;
