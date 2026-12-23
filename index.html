@@ -813,6 +813,7 @@ function wifeRow(v = '') {
   d.querySelector('input').value = bare(v); d.querySelector('.wd').checked = RIP.test(v); d.querySelector('.st').value = d.dataset.ex = (v.match(EX) || [])[1] || '';
   d.querySelector('input').addEventListener('input', syncWives);
   d.querySelector('button').addEventListener('click', () => { d.remove(); if (!$('wives').children.length) wifeRow(); syncWives(); });
+  attachTree(d, v, mode() === 'exist' ? picked : '');
   $('wives').append(d); syncWives();
 }
 function setWives(str) {
@@ -835,7 +836,7 @@ $('selfG').addEventListener('change', () => syncWives());
 $('kids').addEventListener('change', e => { if (e.target.matches('.kid > select')) kidDead(e.target.closest('.kid')); });
 function kidDead(d) { d.querySelector('.kd').nextSibling.textContent = d.querySelector('select').value === 'f' ? ' متوفاة' : ' متوفى'; }
 function syncWives() {
-  const f = headF(); spWords($('wives'), $('addWife'), $('spT'), f);
+  const f = headF(); spWords($('wives'), $('addWife'), $('spT'), f); treeWords($('wives'), f);
   $('spH').textContent = f ? 'اختياري — إن كان لها أكثر من زوج أضف كل واحد في سطر. الزوج السابق أو الزوجة السابقة لا يرى اسمهما إلا المشرف، ويظهر الاسم مع الأبناء فقط' : 'اختياري — إن كان له أكثر من زوجة أضف كل واحدة في سطر. الزوج السابق أو الزوجة السابقة لا يرى اسمهما إلا المشرف، ويظهر الاسم مع الأبناء فقط';
   $('selfDeadT').textContent = deadTxt($('selfG').value === 'f');
   $('moHint').textContent = f ? 'لها أكثر من زوج: اختر أب كل ابن من القائمة تحت اسمه.' : 'له أكثر من زوجة: اختر أم كل ابن من القائمة تحت اسمه.';
@@ -855,11 +856,17 @@ function eWifeRow(v = '') {
   d.innerHTML = `<input aria-label="اسم الزوجة" placeholder="الاسم" autocomplete="off"><button type="button" aria-label="حذف">×</button><div class="kx"><select class="st" aria-label="حالة الزواج"><option value="">زواج قائم</option><option value="سابقة">زوجة سابقة</option><option value="منفصلة">منفصلة</option></select><label class="chk s"><input type="checkbox"> متوفاة</label></div>`;
   d.querySelector('input').value = bare(v); d.querySelector('[type=checkbox]').checked = RIP.test(v); d.querySelector('.st').value = d.dataset.ex = (v.match(EX) || [])[1] || '';
   d.querySelector('button').addEventListener('click', () => { d.remove(); if (!$('eWives').children.length) eWifeRow(); });
-  d.dataset.l0 = d.dataset.link = (!EX.test(v) && spLinked(people[curP], v)?.id) || '';
+  attachTree(d, v, curP);
+  $('eWives').append(d); eWords();
+}
+/* اختيار الزوج أو الزوجة من الشجرة في نموذجي التسجيل والتعديل؛ الربط يتم عند الحفظ */
+function attachTree(d, v, id) {
+  d.dataset.l0 = d.dataset.link = (!EX.test(v) && spLinked(people[id], v)?.id) || '';
+  d.dataset.v0 = bare(v);
   const t = document.createElement('div'); t.className = 'fromT'; d.append(t);
   t.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.pick) treePick(d, b.dataset.pick);
+    if (b.dataset.pick) { treePick(d, b.dataset.pick); if (d.parentElement === $('wives')) syncWives(); }
     else if (b.dataset.x === 'un') { d.dataset.link = ''; d.dataset.open = ''; }
     else d.dataset.open = d.dataset.open ? '' : '1';
     fromTree(d); (t.querySelector('[type=search]') || t.querySelector('button'))?.focus();
@@ -867,36 +874,44 @@ function eWifeRow(v = '') {
   t.addEventListener('input', () => treeList(d));
   t.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); t.querySelector('[data-pick]')?.click(); } });
   d.querySelector('.st').addEventListener('change', () => fromTree(d));
-  $('eWives').append(d); eWords();
 }
-/* اختيار الزوج أو الزوجة من الشجرة داخل نموذج التعديل؛ الربط يتم عند الحفظ */
+/* صاحب البيانات: جنسه، ومن لا يصح ربطه به (أصوله وذريته) */
+function treeCtx(d) {
+  if (d.parentElement !== $('wives')) return { f: $('eG').value === 'f', self: curP, up: curP };
+  return { f: headF(), self: mode() === 'exist' ? picked : '', up: picked };
+}
 function fromTree(d) {
-  const f = $('eG').value === 'f', t = d.querySelector('.fromT'), l = people[d.dataset.link];
+  const { f } = treeCtx(d), t = d.querySelector('.fromT'), l = people[d.dataset.link];
   t.hidden = !!d.querySelector('.st').value;   // المنفصلان لا يُربطان
   if (l) { t.innerHTML = `<div class="ftc"><span><span class="hint">من الشجرة: </span>${esc(lineage(l.id))}</span><button type="button" data-x="un">إلغاء الربط</button></div>`; return; }
   t.innerHTML = `<button type="button" class="ftb" aria-expanded="${!!d.dataset.open}">${f ? 'الزوج من الشجرة' : 'الزوجة من الشجرة'}</button>${d.dataset.open ? `<input type="search" autocomplete="off" aria-label="ابحث في الشجرة" placeholder="${f ? 'اكتب اسمه أو اسم والده' : 'اكتب اسمها أو اسم والدها'}"><div class="ftl"></div>` : ''}`;
   if (d.dataset.open) treeList(d);
 }
 function treeList(d) {
-  const f = $('eG').value === 'f', box = d.querySelector('.ftl'); if (!box) return;
-  const q = norm(d.querySelector('.fromT [type=search]').value).split(' ').filter(Boolean), typed = norm(d.querySelector('input').value).split(' ')[0];
-  const near = new Set(chain(curP).map(a => a.id)), used = new Set([...$('eWives').children].map(x => x.dataset.link));
-  const all = Object.values(people).filter(p => (p.g === 'f') !== f && !near.has(p.id) && !used.has(p.id) && !chain(p.id).some(a => a.id === curP)).map(p => ({ id: p.id, t: lineage(p.id), first: norm(p.name) }));
+  const { f, self, up } = treeCtx(d), box = d.querySelector('.ftl'); if (!box) return;
+  const q = norm(d.querySelector('.fromT [type=search]').value).split(' ').filter(Boolean), typed = norm(d.querySelector('input').value).split(' ').filter(Boolean);
+  const near = new Set(chain(up).map(a => a.id)), used = new Set([...d.parentElement.children].map(x => x.dataset.link));
+  const all = Object.values(people).filter(p => (p.g === 'f') !== f && !near.has(p.id) && !used.has(p.id) && !(self && chain(p.id).some(a => a.id === self))).map(p => ({ id: p.id, t: lineage(p.id), first: norm(p.name) }));
+  // الأقرب أولًا: ما يُكتب في البحث، أو الاسم المكتوب في الخانة
+  const key = q.length ? q : typed, rank = p => key.length && p.first.startsWith(key[0]) ? 1 + key.filter(x => norm(p.t).split(' ').includes(x)).length : 0;
   const hit = all.filter(p => { const w = norm(p.t).split(' '); return q.every(x => w.some(y => y.startsWith(x))); })
-    .sort((a, b) => (b.first.startsWith(q[0] || typed || '\n') - a.first.startsWith(q[0] || typed || '\n')) || a.t.localeCompare(b.t, 'ar'));
+    .sort((a, b) => rank(b) - rank(a) || a.t.localeCompare(b.t, 'ar'));
   box.innerHTML = hit.map(p => `<button type="button" data-pick="${esc(p.id)}">${esc(p.t)}</button>`).join('') || '<div class="hint">لا يوجد اسم مطابق في الشجرة.</div>';
 }
 function treePick(d, id) {
   const p = people[id], i = d.querySelector('input'); if (!p) return;
-  const has = n => [...$('eWives').children].some(x => x !== d && norm(x.querySelector('input').value) === norm(n));
+  const has = n => [...d.parentElement.children].some(x => x !== d && norm(x.querySelector('input').value) === norm(n));
   // الاسم المكتوب من قبل يبقى إن كان للشخص نفسه، لأن الأبناء مربوطون به
-  if (norm(i.value).split(' ')[0] !== norm(p.name).split(' ')[0]) i.value = p.name;
+  if (!d.dataset.v0 || i.value.trim() !== d.dataset.v0 || norm(i.value).split(' ')[0] !== norm(p.name).split(' ')[0]) i.value = p.name;
   if (has(i.value)) i.value = `${p.name} ${p.g === 'f' ? 'بنت' : 'بن'} ${people[p.parent]?.name || ''}`.trim();
   if (p.dead) d.querySelector('[type=checkbox]').checked = true;
   d.dataset.link = id; d.dataset.open = '';
 }
-function eWords() { $('eDeadT').textContent = deadTxt($('eG').value === 'f'); spWords($('eWives'), $('eAddWife'), $('eSpT'), $('eG').value === 'f'); for (const d of $('eWives').children) { d.querySelector('input').placeholder = $('eG').value === 'f' ? 'ليس من الشجرة؟ اكتب اسمه' : 'ليست من الشجرة؟ اكتب اسمها'; fromTree(d); } }
-$('eG').addEventListener('change', () => { for (const d of $('eWives').children) if (people[d.dataset.link]?.g === $('eG').value) d.dataset.link = ''; eWords(); });
+function eWords() { $('eDeadT').textContent = deadTxt($('eG').value === 'f'); spWords($('eWives'), $('eAddWife'), $('eSpT'), $('eG').value === 'f'); treeWords($('eWives'), $('eG').value === 'f'); }
+function treeWords(box, f) {
+  for (const d of box.children) { d.querySelector('input').placeholder = f ? 'ليس من الشجرة؟ اكتب اسمه' : 'ليست من الشجرة؟ اكتب اسمها'; if ((people[d.dataset.link]?.g === 'f') === f) d.dataset.link = ''; fromTree(d); }
+}
+$('eG').addEventListener('change', eWords);
 function eSetWives(str) { $('eWives').innerHTML = ''; $('eWives').exs = exNames(str); const l = splitSp(str); (l.length ? l : ['']).forEach(v => eWifeRow(v)); }
 $('eAddWife').addEventListener('click', () => { eWifeRow(); $('eWives').lastElementChild.querySelector('input').focus(); });
 $('addWife').addEventListener('click', () => { wifeRow(); $('wives').lastElementChild.querySelector('input').focus(); });
@@ -967,6 +982,8 @@ $('regForm').addEventListener('submit', async e => {
   if (many && kids.some(k => !k.mother)) return err($('moHint').textContent);
   if ($('spouse').value.length > 150) return err('أسماء الأزواج طويلة جدًا، اختصرها.');
   const pl = { head: null, name: null, g: 'm', parent: null, spouse: sp, dead: false, photo: $('headPh').dataset.img, kids };
+  const links = [...$('wives').children].map(d => ({ name: bare(d.querySelector('input').value), link: d.querySelector('.st').value ? d.dataset.l0 : d.dataset.link, l0: d.dataset.l0 })).filter(l => l.name && l.link !== l.l0).map(({ name, link }) => ({ name, link }));
+  if (links.length) pl.links = links;
   if (m === 'exist') {
     if (!picked) return err('اختر اسمك من القائمة.');
     pl.head = picked;
@@ -984,7 +1001,7 @@ $('regForm').addEventListener('submit', async e => {
       const id = await rpc('tree_admin_add', { p_code: admin, p_phone: phone, p_payload: pl });
       open.add(id); chain(pl.parent || pl.head || '').forEach(a => open.add(a.id));
       await refresh(); loadAdmin();
-      $('msg').textContent = 'تمت الإضافة إلى الشجرة.';
+      $('msg').textContent = 'تمت الإضافة إلى الشجرة.' + unlinked(id, links);
     } else {
       await rpc('tree_submit', { p_phone: phone, p_payload: pl });
       store.set('tree-phone', phone);
@@ -994,6 +1011,9 @@ $('regForm').addEventListener('submit', async e => {
   } catch (x) { err(x.message); }
   finally { $('save').disabled = false; }
 });
+
+/* تنبيه إن تعذّر ربط أحد الزوجين بعد الحفظ */
+const unlinked = (id, links) => { const l = (links || []).filter(x => x.link && spLinked(people[id], x.name)?.id !== x.link).map(x => x.name); return l.length ? ` لكن تعذّر ربط «${l.join('، ')}» ببطاقته في الشجرة. راجع الاسم من «تعديل».` : ''; };
 
 /* admin: requests + contacts */
 let reqs = [], phones = {}, acc = [];
@@ -1005,7 +1025,8 @@ function describe(p) {
   const kids = (p.kids || []).filter(k => k.name).map(k => (k.mother && /،/.test(p.spouse || '') ? `${k.name} (${k.g === 'f' ? (hf ? 'أبوها' : 'أمها') : (hf ? 'أبوه' : 'أمه')} ${k.mother})` : k.name) + (k.dead ? ' — متوفى' : ''));
   const who = p.head ? (people[p.head] ? lineage(p.head) : 'شخص لم يعد موجودًا')
     : `${p.name || ''}${p.parent ? (p.g === 'f' ? ' بنت ' : ' بن ') + (people[p.parent] ? lineage(p.parent) : '؟') : ' (أصل جديد)'}`;
-  return [[p.head ? 'موجود' : 'جديد', who], [hf ? 'الزوج' : 'الزوجة', spShow(p.spouse, hf)], ['الأبناء', kids.join('، ')], ['', p.dead ? 'متوفى' : '']].filter(r => r[1]);
+  const lk = (p.links || []).map(l => l.link ? (people[l.link] ? lineage(l.link) : 'شخص لم يعد موجودًا') : `إلغاء ربط ${l.name}`).join('، ');
+  return [[p.head ? 'موجود' : 'جديد', who], [hf ? 'الزوج' : 'الزوجة', spShow(p.spouse, hf)], ['ربط ببطاقة', lk], ['الأبناء', kids.join('، ')], ['', p.dead ? 'متوفى' : '']].filter(r => r[1]);
 }
 /* تصحيح الجنس قبل الموافقة: gfix[طلب] = { self: 'f', 0: 'm' } */
 const gfix = {};
@@ -1095,9 +1116,10 @@ $('reqList').addEventListener('click', async e => {
   const b = e.target.closest('[data-ok],[data-no]'), card = e.target.closest('[data-r]'); if (!b || !card) return;
   const id = card.dataset.r; b.disabled = true;
   try {
-    if (b.hasAttribute('data-ok')) { const pid = await rpc('tree_admin_approve', { p_code: admin, p_id: id, ...(gfix[id] ? { p_payload: fixed(reqs.find(r => r.id === id)) } : {}) }); open.add(pid); chain(pid).forEach(a => open.add(a.id)); }
+    let warn = '';
+    if (b.hasAttribute('data-ok')) { const lk = reqs.find(r => r.id === id)?.payload.links; warn = i => unlinked(i, lk); const pid = await rpc('tree_admin_approve', { p_code: admin, p_id: id, ...(gfix[id] ? { p_payload: fixed(reqs.find(r => r.id === id)) } : {}) }); open.add(pid); chain(pid).forEach(a => open.add(a.id)); const w = warn; warn = () => w(pid); }
     else { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'تأكيد الرفض'; b.disabled = false; return; } await rpc('tree_admin_reject', { p_code: admin, p_id: id }); }
-    await refresh(); await loadAdmin();
+    await refresh(); await loadAdmin(); const w = warn && warn(); if (w) alert('تمت الموافقة،' + w);
   } catch (x) { card.querySelector('[data-e]').textContent = x.message; b.disabled = false; }
 });
 
