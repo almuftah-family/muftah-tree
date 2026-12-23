@@ -95,6 +95,11 @@ label{display:grid;gap:6px;font-weight:600;font-size:15px}
 .res small{display:block;color:var(--soft);font-size:13px}
 .kids{display:grid;gap:8px}
 .kid{display:grid;grid-template-columns:minmax(0,1fr) 92px 44px;gap:8px}
+.fromT{grid-column:1/-1;display:grid;gap:8px}
+.wife .fromT button{padding:6px 14px;font-weight:600;text-align:start}
+.wife .fromT .ftb{border-color:var(--acc);justify-self:start}
+.ftl{display:grid;gap:6px;max-height:230px;overflow:auto}
+.ftc{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--acc);border-radius:10px;padding:8px 12px;font-size:14px}
 .wife{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center}
 .kx{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.kx select{flex:1 1 160px;width:auto}
 .chk.s{font-size:14px;white-space:nowrap}
@@ -850,10 +855,48 @@ function eWifeRow(v = '') {
   d.innerHTML = `<input aria-label="اسم الزوجة" placeholder="الاسم" autocomplete="off"><button type="button" aria-label="حذف">×</button><div class="kx"><select class="st" aria-label="حالة الزواج"><option value="">زواج قائم</option><option value="سابقة">زوجة سابقة</option><option value="منفصلة">منفصلة</option></select><label class="chk s"><input type="checkbox"> متوفاة</label></div>`;
   d.querySelector('input').value = bare(v); d.querySelector('[type=checkbox]').checked = RIP.test(v); d.querySelector('.st').value = d.dataset.ex = (v.match(EX) || [])[1] || '';
   d.querySelector('button').addEventListener('click', () => { d.remove(); if (!$('eWives').children.length) eWifeRow(); });
+  d.dataset.l0 = d.dataset.link = (!EX.test(v) && spLinked(people[curP], v)?.id) || '';
+  const t = document.createElement('div'); t.className = 'fromT'; d.append(t);
+  t.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.pick) treePick(d, b.dataset.pick);
+    else if (b.dataset.x === 'un') { d.dataset.link = ''; d.dataset.open = ''; }
+    else d.dataset.open = d.dataset.open ? '' : '1';
+    fromTree(d); (t.querySelector('[type=search]') || t.querySelector('button'))?.focus();
+  });
+  t.addEventListener('input', () => treeList(d));
+  t.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); t.querySelector('[data-pick]')?.click(); } });
+  d.querySelector('.st').addEventListener('change', () => fromTree(d));
   $('eWives').append(d); eWords();
 }
-function eWords() { $('eDeadT').textContent = deadTxt($('eG').value === 'f'); spWords($('eWives'), $('eAddWife'), $('eSpT'), $('eG').value === 'f'); }
-$('eG').addEventListener('change', eWords);
+/* اختيار الزوج أو الزوجة من الشجرة داخل نموذج التعديل؛ الربط يتم عند الحفظ */
+function fromTree(d) {
+  const f = $('eG').value === 'f', t = d.querySelector('.fromT'), l = people[d.dataset.link];
+  t.hidden = !!d.querySelector('.st').value;   // المنفصلان لا يُربطان
+  if (l) { t.innerHTML = `<div class="ftc"><span><span class="hint">من الشجرة: </span>${esc(lineage(l.id))}</span><button type="button" data-x="un">إلغاء الربط</button></div>`; return; }
+  t.innerHTML = `<button type="button" class="ftb" aria-expanded="${!!d.dataset.open}">${f ? 'الزوج من الشجرة' : 'الزوجة من الشجرة'}</button>${d.dataset.open ? `<input type="search" autocomplete="off" aria-label="ابحث في الشجرة" placeholder="${f ? 'اكتب اسمه أو اسم والده' : 'اكتب اسمها أو اسم والدها'}"><div class="ftl"></div>` : ''}`;
+  if (d.dataset.open) treeList(d);
+}
+function treeList(d) {
+  const f = $('eG').value === 'f', box = d.querySelector('.ftl'); if (!box) return;
+  const q = norm(d.querySelector('.fromT [type=search]').value).split(' ').filter(Boolean), typed = norm(d.querySelector('input').value).split(' ')[0];
+  const near = new Set(chain(curP).map(a => a.id)), used = new Set([...$('eWives').children].map(x => x.dataset.link));
+  const all = Object.values(people).filter(p => (p.g === 'f') !== f && !near.has(p.id) && !used.has(p.id) && !chain(p.id).some(a => a.id === curP)).map(p => ({ id: p.id, t: lineage(p.id), first: norm(p.name) }));
+  const hit = all.filter(p => { const w = norm(p.t).split(' '); return q.every(x => w.some(y => y.startsWith(x))); })
+    .sort((a, b) => (b.first.startsWith(q[0] || typed || '\n') - a.first.startsWith(q[0] || typed || '\n')) || a.t.localeCompare(b.t, 'ar'));
+  box.innerHTML = hit.map(p => `<button type="button" data-pick="${esc(p.id)}">${esc(p.t)}</button>`).join('') || '<div class="hint">لا يوجد اسم مطابق في الشجرة.</div>';
+}
+function treePick(d, id) {
+  const p = people[id], i = d.querySelector('input'); if (!p) return;
+  const has = n => [...$('eWives').children].some(x => x !== d && norm(x.querySelector('input').value) === norm(n));
+  // الاسم المكتوب من قبل يبقى إن كان للشخص نفسه، لأن الأبناء مربوطون به
+  if (norm(i.value).split(' ')[0] !== norm(p.name).split(' ')[0]) i.value = p.name;
+  if (has(i.value)) i.value = `${p.name} ${p.g === 'f' ? 'بنت' : 'بن'} ${people[p.parent]?.name || ''}`.trim();
+  if (p.dead) d.querySelector('[type=checkbox]').checked = true;
+  d.dataset.link = id; d.dataset.open = '';
+}
+function eWords() { $('eDeadT').textContent = deadTxt($('eG').value === 'f'); spWords($('eWives'), $('eAddWife'), $('eSpT'), $('eG').value === 'f'); for (const d of $('eWives').children) { d.querySelector('input').placeholder = $('eG').value === 'f' ? 'ليس من الشجرة؟ اكتب اسمه' : 'ليست من الشجرة؟ اكتب اسمها'; fromTree(d); } }
+$('eG').addEventListener('change', () => { for (const d of $('eWives').children) if (people[d.dataset.link]?.g === $('eG').value) d.dataset.link = ''; eWords(); });
 function eSetWives(str) { $('eWives').innerHTML = ''; $('eWives').exs = exNames(str); const l = splitSp(str); (l.length ? l : ['']).forEach(v => eWifeRow(v)); }
 $('eAddWife').addEventListener('click', () => { eWifeRow(); $('eWives').lastElementChild.querySelector('input').focus(); });
 $('addWife').addEventListener('click', () => { wifeRow(); $('wives').lastElementChild.querySelector('input').focus(); });
@@ -1263,8 +1306,18 @@ $('eCancel').addEventListener('click', () => { $('pEdit').hidden = true; $('pAct
 $('eSave').addEventListener('click', async () => {
   const name = $('eName').value.trim(); if (!name) return;
   if (wivesStr($('eWives')).length > 150) { $('pErr').textContent = 'أسماء الأزواج طويلة جدًا، اختصرها.'; return; }
-  try { await rpc('tree_admin_save', { p_code: admin, p_id: curP, p_name: name, p_g: $('eG').value, p_spouse: wivesStr($('eWives')), p_dead: $('eDead').checked, p_parent: $('ePar').value || null, p_mother: eOtherVal() }); await refresh(); $('per').close(); }
+  $('eSave').disabled = true;
+  try { await rpc('tree_admin_save', { p_code: admin, p_id: curP, p_name: name, p_g: $('eG').value, p_spouse: wivesStr($('eWives')), p_dead: $('eDead').checked, p_parent: $('ePar').value || null, p_mother: eOtherVal() });
+    let bad = '', did = false;
+    for (const d of $('eWives').children) {
+      const n = bare(d.querySelector('input').value), link = d.dataset.link;
+      if (!n || d.querySelector('.st').value || link === d.dataset.l0) continue;
+      try { await rpc('tree_admin_spouse_set', { p_code: admin, p_id: curP, p_name: n, p_link: link || null, p_lin: spi(people[curP], n)?.lin || '', p_img: null }); did = true; }
+      catch (x) { bad = `حُفظ التعديل، لكن تعذّر ربط «${n}»: ${x.message}`; }
+    }
+    await refresh(); $('per').close(); if (did || bad) showPerson(curP); $('pErr').textContent = bad; }
   catch (x) { $('pErr').textContent = x.message; }
+  finally { $('eSave').disabled = false; }
 });
 $('pDel').addEventListener('click', async () => {
   if ($('pDel').dataset.sure !== '1') { $('pDel').dataset.sure = '1'; $('pDel').textContent = 'تأكيد الحذف'; return; }
