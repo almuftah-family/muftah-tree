@@ -366,6 +366,7 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
       <button class="btn" type="button" id="pOrdK">ترتيب الأبناء حسب السن</button>
       <button class="btn" type="button" id="pOrdS">ترتيب الإخوة حسب السن</button>
       <button class="btn" type="button" id="pUpBtn">إضافة والده (جد أعلى)</button>
+      <button class="btn" type="button" id="pDup" hidden></button>
       <button class="btn" type="button" id="pDel">حذف</button>
     </div>
   </div>
@@ -468,7 +469,7 @@ async function load() {
   for (const p of all) next[p.id] = { ...p, parent: p.parent || '', ts: Number(p.ts) };
   // حالة الطلاق محفوظة في جدول مقفل، ولا تصل إلا للمشرف
   if (admin) { try { for (const r of await rpc('tree_admin_spouses', { p_code: admin }) || []) if (next[r.person_id]) next[r.person_id].spouse = r.spouse; } catch {} }
-  people = next; await loadSpouses(); loaded = true; $('msg').className = '';
+  people = next; dups = {}; await loadSpouses(); loaded = true; $('msg').className = '';
   render();
   if ($('reg').open) pickList();
 }
@@ -548,6 +549,8 @@ const avatar = p => shaded(p) ? `<img class="av" alt="" src="${SHADOW}">` : canS
 const cacheKey = p => `${location.origin}/__tree-photo/${p.id}/${p.photo}`;
 /* بيانات الأزواج: SP[شخص] = [{ name, link, lin, photo }]؛ وصورهم في spP بمعرّف خاص */
 let SP = {}, spP = {};
+/* JO[ابن] = والده الآخر من الشجرة؛ famOf[شخص] = كل أبنائه: المسجّلون تحته وتحت زوجه؛ dups[ابن] = سجله المكرر المخفي */
+let JO = {}, famOf = {}, dups = {};
 const who = i => people[i] || spP[i];
 const spi = (p, n) => (SP[p?.id] || []).find(x => x.name === bare(n));
 const spLinked = (p, n) => { const e = spi(p, n); return e && e.link && people[e.link] || null; };
@@ -563,6 +566,7 @@ async function loadSpouses() {
     if (e.photo) b[pid] = { id: pid, photo: e.photo, g: people[r.person_id]?.g === 'f' ? 'm' : 'f', of: r.person_id, sn: r.name };
   }
   SP = a; spP = b;
+  JO = {}; try { for (const r of await rpc('tree_joint', {}) || []) JO[r.child] = r.other; } catch {}
 }
 async function loadPhotos() {
   const ids = [...new Set([...document.querySelectorAll('[data-ph]')].map(e => e.dataset.ph))];
@@ -648,13 +652,28 @@ function photoField(box, label) {
 
 /* ---------- data ---------- */
 function index() {
-  kidsOf = {};
+  kidsOf = {}; const same = {};
+  // الابن المسجّل مرتين (تحت أبيه وتحت أمه) يظهر مرة واحدة، ما دام السجل الثاني لا يضيف شيئًا
+  const par = new Set(); for (const p of Object.values(people)) if (p.parent) par.add(p.parent);
+  for (const p of Object.values(people)) if (JO[p.id]) (same[[p.parent, JO[p.id]].sort().join() + norm(p.name)] ||= []).push(p);
+  for (const l of Object.values(same)) if (l.length === 2 && l[0].parent !== l[1].parent) {
+    const [w, x] = l.sort((a, b) => (people[b.parent]?.g === 'm') - (people[a.parent]?.g === 'm'));
+    const adds = (a, b) => par.has(a.id) || Object.values(JO).includes(a.id) || (a.photo && !b.photo) || (a.spouse && !b.spouse) || (a.dead && !b.dead);
+    const [keep, gone] = !adds(x, w) ? [w, x] : !adds(w, x) ? [x, w] : []; if (gone) { dups[keep.id] = gone; delete people[gone.id]; }
+  }
   for (const p of Object.values(people)) {
     const k = p.parent && people[p.parent] ? p.parent : '';
     (kidsOf[k] ||= []).push(p);
   }
-  for (const k in kidsOf) kidsOf[k].sort((a, b) => (a.order ?? a.ts ?? 0) - (b.order ?? b.ts ?? 0));
+  const byAge = (a, b) => (a.order ?? a.ts ?? 0) - (b.order ?? b.ts ?? 0);
+  for (const k in kidsOf) kidsOf[k].sort(byAge);
+  famOf = {}; for (const k in kidsOf) if (k) famOf[k] = [...kidsOf[k]];
+  for (const c in JO) if (people[c] && people[JO[c]] && JO[c] !== people[c].parent) (famOf[JO[c]] ||= []).push(people[c]);
+  for (const k in famOf) famOf[k].sort(byAge);
 }
+/* كل أصول الشخص من جهة أبيه وأمه، وكل ذريته دون تكرار */
+function reach(id, next) { const seen = new Set([id]), q = [id]; while (q.length) for (const n of next(q.pop())) if (n && !seen.has(n)) { seen.add(n); q.push(n); } return seen; }
+const anc = id => id ? reach(id, i => [people[i]?.parent, JO[i]]) : new Set();
 function paint() {
   colorOf = {}; trunk = new Set(); branches = [];
   const roots = kidsOf[''] || [];
@@ -667,7 +686,7 @@ function paint() {
   for (const s of stems) for (const b of (kidsOf[s.id] || [])) { branches.push(b); spread(b.id, PAL[i++ % PAL.length]); }
 }
 function spread(id, c) { colorOf[id] = c; (kidsOf[id] || []).forEach(k => spread(k.id, c)); }
-const desc = id => (kidsOf[id] || []).reduce((n, c) => n + 1 + desc(c.id), 0);
+const desc = id => reach(id, i => (famOf[i] || []).map(k => k.id)).size - 1;
 function chain(id) {
   const out = []; let p = people[id], guard = 0;
   while (p && guard++ < 60) { out.push(p); p = people[p.parent]; }
@@ -689,7 +708,7 @@ function lineage(id, full) {
     if (i === 0) return p.name;
     const child = c[i - 1];   // p هو والد/والدة child
     if (p.g === 'f') {
-      const o = other(child), dad = o && full && i === 1 ? spFull(p, o) : o;
+      const o = other(child), dad = o && full && i === 1 ? (people[JO[child.id]] ? lineage(JO[child.id]) : spFull(p, o)) : o;
       if (dad) { end += ')'; return (child.g === 'f' ? ' بنت ' : ' بن ') + dad + (child.g === 'f' ? ' (وأمها ' : ' (وأمه ') + p.name; }
       return (child.g === 'f' ? ' ابنة ' : ' ابن ') + p.name;
     }
@@ -708,19 +727,11 @@ const spRow = p => splitSp(p.spouse).map(x => {
   const t = esc(spShow(x, p.g === 'f')), l = !EX.test(x) && spLinked(p, x), f = !EX.test(x) && p.g === 'f' ? spFace(p, x) : null;
   return (f ? avatar(f) : '') + (l ? `<button type="button" class="lk" data-go="${esc(l.id)}">${t}</button>` : `<span>${t}</span>`);
 }).join('<span>،</span>');
-/* أبناء الشخص مع أبنائه المسجّلين تحت زوجه من الشجرة نفسها */
-function allKids(p) {
-  const out = [...(kidsOf[p.id] || [])];
-  for (const x of splitSp(p.spouse)) {
-    const l = spLinked(p, x), back = l && (SP[l.id] || []).find(e => e.link === p.id); if (!back) continue;
-    for (const k of kidsOf[l.id] || []) if (bare(other(k)) === back.name && !out.some(o => norm(o.name) === norm(k.name))) out.push(k);
-  }
-  return out;
-}
+const allKids = p => famOf[p.id] || [];
 function render() {
   index(); paint();
   const all = Object.values(people);
-  const fams = all.filter(p => (kidsOf[p.id] || []).length || p.spouse).length;
+  const fams = all.filter(p => (allKids(p).length || p.spouse) && !(p.g === 'f' && splitSp(p.spouse).some(x => !EX.test(x) && spLinked(p, x)))).length;
   $('stats').innerHTML = [[all.length, 'فرد'], [fams, 'أسرة'], [depth(), 'جيل']].map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join('');
   const q = norm($('q').value);
   const hits = new Set();
@@ -728,27 +739,34 @@ function render() {
     hits.add(p.id); chain(p.id).slice(1).forEach(a => open.add(a.id));
   }
   if (firstLoad && all.length) { firstLoad = false; trunk.forEach(id => open.add(id)); (kidsOf[''] || []).forEach(r => open.add(r.id)); }
-  const node = p => {
-    const ks = kidsOf[p.id] || [], o = open.has(p.id);
+  const node = (p, up = []) => {
+    if (up.includes(p.id)) return '';
+    const ks = allKids(p), o = open.has(p.id), way = [...up, p.id];
     return `<li class="${p.g === 'f' ? 'f' : ''} ${trunk.has(p.id) ? 'trunk' : ''} ${hits.has(p.id) ? 'hit' : ''}" style="--c:${colorOf[p.id] || 'var(--leaf)'}"><div class="row">
       <button class="tg ${ks.length ? '' : 'no'}" data-t="${esc(p.id)}" aria-expanded="${o}" aria-label="فتح أو طي فرع ${esc(p.name)}">${o ? '−' : '+'}</button>
       <button class="nm" data-p="${esc(p.id)}">${avatar(p)}${esc(p.name)}</button>
       ${p.dead ? `<span class="dead">${p.g === 'f' ? 'رحمها الله' : 'رحمه الله'}</span>` : ''}
       ${p.spouse ? `<span class="sp">${p.g === 'f' ? 'زوجها' : 'زوجته'}: ${spRow(p)}</span>` : ''}
       ${ks.length ? `<span class="ct">${desc(p.id)} من الذرية</span>` : ''}
-    </div>${ks.length && o ? `<ul>${groups(p, ks)}</ul>` : ''}</li>`;
+    </div>${ks.length && o ? `<ul>${groups(p, ks, way)}</ul>` : ''}</li>`;
   };
   // اسم الأم أو الأب مع الأبناء فقط، بلا إشارة إلى حالة الزواج
-  const groups = (p, ks) => {
-    const ms = [...new Set(ks.map(other))], lab = m => m ? `أبناء ${esc(p.name)} و${esc(m)}` : (p.g === 'f' ? 'الأب غير محدد' : 'الأم غير محددة');
-    if (ms.length === 1) {
-      const now = splitSp(p.spouse).filter(x => !EX.test(x)).map(bare);
-      return (ms[0] && (p.g === 'f' || !now.includes(ms[0])) ? `<li><span class="mlab">${lab(ms[0])}</span></li>` : '') + ks.map(node).join('');
+  const groups = (p, ks, way) => {
+    const ms = new Map(), kid = k => node(k, way);   // المجموعة = الوالد الآخر: بمعرّفه إن كان من الشجرة، وإلا باسمه
+    for (const k of ks) {
+      const own = k.parent === p.id, key = own ? JO[k.id] || other(k) : k.parent;
+      const m = ms.get(key) || { n: '', l: [] }; ms.set(key, m); m.l.push(k);
+      m.n ||= own ? other(k) : (SP[p.id] || []).find(e => e.link === k.parent)?.name || people[k.parent]?.name || '';
     }
-    return ms.map(m => `<li><span class="mlab">${lab(m)}</span><ul>${ks.filter(k => other(k) === m).map(node).join('')}</ul></li>`).join('');
+    const lab = m => m ? `أبناء ${esc(p.name)} و${esc(m)}` : (p.g === 'f' ? 'الأب غير محدد' : 'الأم غير محددة');
+    if (ms.size === 1) {
+      const [{ n }] = ms.values(), now = splitSp(p.spouse).filter(x => !EX.test(x)).map(bare);
+      return (n && (p.g === 'f' || !now.includes(n)) ? `<li><span class="mlab">${lab(n)}</span></li>` : '') + ks.map(kid).join('');
+    }
+    return [...ms.values()].map(m => `<li><span class="mlab">${lab(m.n)}</span><ul>${m.l.map(kid).join('')}</ul></li>`).join('');
   };
   const roots = kidsOf[''] || [];
-  $('tree').innerHTML = roots.length ? `<ul>${roots.map(node).join('')}</ul>` :
+  $('tree').innerHTML = roots.length ? `<ul>${roots.map(r => node(r)).join('')}</ul>` :
     (loaded ? `<div class="empty"><h2>الشجرة فارغة</h2><p>ابدأ بتسجيل الجد الأكبر، ثم يضيف كل رب أسرة نفسه تحت والده.</p><button class="btn p" type="button" id="startRoot">ابدأ الشجرة</button></div>` : '');
   $('brBtn').hidden = !fams2().length;
   if (q) $('msg').textContent = hits.size ? `${hits.size} نتيجة` : 'لا توجد نتائج';
@@ -757,7 +775,7 @@ function render() {
 }
 
 /* زر الفروع: من لديه أبناء مسجّلون فقط، مجمّعين تحت اسم والدهم */
-const fams2 = () => branches.filter(b => (kidsOf[b.id] || []).length);
+const fams2 = () => branches.filter(b => allKids(b).length);
 $('brBtn').addEventListener('click', () => {
   const by = new Map(); for (const b of fams2()) by.set(b.parent, [...(by.get(b.parent) || []), b]);
   $('brL').innerHTML = [...by].map(([p, l]) => `<section class="brs"><p class="sec">أبناء ${esc(people[p]?.name || '')}</p><div>${l.map(b => `<button type="button" data-b="${esc(b.id)}" style="--c:${colorOf[b.id]}">${esc(b.name)}</button>`).join('')}</div></section>`).join('');
@@ -861,7 +879,7 @@ function eWifeRow(v = '') {
 }
 /* اختيار الزوج أو الزوجة من الشجرة في نموذجي التسجيل والتعديل؛ الربط يتم عند الحفظ */
 function attachTree(d, v, id) {
-  d.dataset.l0 = d.dataset.link = (!EX.test(v) && spLinked(people[id], v)?.id) || '';
+  d.dataset.l0 = d.dataset.link = spLinked(people[id], v)?.id || '';
   d.dataset.v0 = bare(v);
   const t = document.createElement('div'); t.className = 'fromT'; d.append(t);
   t.addEventListener('click', e => {
@@ -882,7 +900,6 @@ function treeCtx(d) {
 }
 function fromTree(d) {
   const { f } = treeCtx(d), t = d.querySelector('.fromT'), l = people[d.dataset.link];
-  t.hidden = !!d.querySelector('.st').value;   // المنفصلان لا يُربطان
   if (l) { t.innerHTML = `<div class="ftc"><span><span class="hint">من الشجرة: </span>${esc(lineage(l.id))}</span><button type="button" data-x="un">إلغاء الربط</button></div>`; return; }
   t.innerHTML = `<button type="button" class="ftb" aria-expanded="${!!d.dataset.open}">${f ? 'الزوج من الشجرة' : 'الزوجة من الشجرة'}</button>${d.dataset.open ? `<input type="search" autocomplete="off" aria-label="ابحث في الشجرة" placeholder="${f ? 'اكتب اسمه أو اسم والده' : 'اكتب اسمها أو اسم والدها'}"><div class="ftl"></div>` : ''}`;
   if (d.dataset.open) treeList(d);
@@ -890,8 +907,8 @@ function fromTree(d) {
 function treeList(d) {
   const { f, self, up } = treeCtx(d), box = d.querySelector('.ftl'); if (!box) return;
   const q = norm(d.querySelector('.fromT [type=search]').value).split(' ').filter(Boolean), typed = norm(d.querySelector('input').value).split(' ').filter(Boolean);
-  const near = new Set(chain(up).map(a => a.id)), used = new Set([...d.parentElement.children].map(x => x.dataset.link));
-  const all = Object.values(people).filter(p => (p.g === 'f') !== f && !near.has(p.id) && !used.has(p.id) && !(self && chain(p.id).some(a => a.id === self))).map(p => ({ id: p.id, t: lineage(p.id), first: norm(p.name) }));
+  const near = anc(up), used = new Set([...d.parentElement.children].map(x => x.dataset.link));
+  const all = Object.values(people).filter(p => (p.g === 'f') !== f && !near.has(p.id) && !used.has(p.id) && !(self && anc(p.id).has(self))).map(p => ({ id: p.id, t: lineage(p.id), first: norm(p.name) }));
   // الأقرب أولًا: ما يُكتب في البحث، أو الاسم المكتوب في الخانة
   const key = q.length ? q : typed, rank = p => key.length && p.first.startsWith(key[0]) ? 1 + key.filter(x => norm(p.t).split(' ').includes(x)).length : 0;
   const hit = all.filter(p => { const w = norm(p.t).split(' '); return q.every(x => w.some(y => y.startsWith(x))); })
@@ -950,7 +967,7 @@ function choose(id) {
   $('kidsBox').hidden = MALE_LINE && mode() === 'exist' && p.g === 'f';
   if (mode() === 'exist') {
     if (p.spouse && !wifeNames().length) setWives(p.spouse); else syncWives();
-    const ks = kidsOf[id] || [];
+    const ks = allKids(p);
     $('haveKids').hidden = !ks.length;
     $('haveKids').textContent = ks.length ? 'مسجّلون مسبقًا: ' + ks.map(k => k.name).join('، ') + ' — أضف فقط من لم يُسجّل.' : '';
   }
@@ -982,7 +999,7 @@ $('regForm').addEventListener('submit', async e => {
   if (many && kids.some(k => !k.mother)) return err($('moHint').textContent);
   if ($('spouse').value.length > 150) return err('أسماء الأزواج طويلة جدًا، اختصرها.');
   const pl = { head: null, name: null, g: 'm', parent: null, spouse: sp, dead: false, photo: $('headPh').dataset.img, kids };
-  const links = [...$('wives').children].map(d => ({ name: bare(d.querySelector('input').value), link: d.querySelector('.st').value ? d.dataset.l0 : d.dataset.link, l0: d.dataset.l0 })).filter(l => l.name && l.link !== l.l0).map(({ name, link }) => ({ name, link }));
+  const links = [...$('wives').children].map(d => ({ name: bare(d.querySelector('input').value), link: d.dataset.link, l0: d.dataset.l0 })).filter(l => l.name && l.link !== l.l0).map(({ name, link }) => ({ name, link }));
   if (links.length) pl.links = links;
   if (m === 'exist') {
     if (!picked) return err('اختر اسمك من القائمة.');
@@ -1030,7 +1047,7 @@ function describe(p) {
 }
 /* تصحيح الجنس قبل الموافقة: gfix[طلب] = { self: 'f', 0: 'm' } */
 const gfix = {};
-const oldKid = (p, k) => p.head ? (kidsOf[p.head] || []).find(x => norm(x.name) === norm(k.name)) : null;   // ابن مسجّل من قبل
+const oldKid = (p, k) => p.head ? (kidsOf[p.head] || []).find(x => norm(x.name) === norm(k.name)) || (famOf[p.head] || []).find(x => norm(x.name) === norm(k.name)) : null;   // ابن مسجّل من قبل
 function fixed(r) {
   const f = gfix[r.id]; if (!f) return r.payload;
   return { ...r.payload, g: f.self || r.payload.g, kids: (r.payload.kids || []).map((k, i) => f[i] ? { ...k, g: f[i] } : k) };
@@ -1134,17 +1151,18 @@ function showPerson(id) {
   $('pEditBtn').hidden = !admin;
   $('pName').textContent = p.name;
   $('pLin').textContent = lineage(id, true); drawSp(p);
-  const ks = kidsOf[id] || [], par = people[p.parent], oth = par && other(p) ? spFull(par, other(p)) : '';
+  const ks = kidsOf[id] || [], par = people[p.parent], oth = people[JO[id]] ? lineage(JO[id]) : par && other(p) ? spFull(par, other(p)) : '';
   const rows = [
     ['الأب', par && (par.g === 'f' ? oth : par.name)],
     ['الأم', par && (par.g === 'f' ? par.name : oth)],
     ['الأبناء', allKids(p).map(k => k.name).join('، ')],
-    ['عدد الذرية', String(allKids(p).reduce((n, k) => n + 1 + desc(k.id), 0) || '')]
+    ['عدد الذرية', String(desc(id) || '')]
   ].filter(r => r[1]);
   $('pKv').innerHTML = rows.map(([k, v]) => `<div><span>${k}: </span>${esc(v)}</div>`).join('')
     + (admin && phones[id] ? `<div><span>الهاتف: </span><a href="${wa(phones[id])}" target="_blank" rel="noopener" dir="ltr">+${esc(phones[id])}</a></div>` : '');
   $('pOrdK').hidden = !admin || ks.length < 2; $('pOrdS').hidden = !admin || !par || (kidsOf[p.parent] || []).length < 2;
   $('pDel').hidden = !admin || ks.length > 0;
+  $('pDup').hidden = !admin || !dups[id]; $('pDup').dataset.sure = ''; if (dups[id]) $('pDup').textContent = `مسجّل مرتين: حذف السجل المكرر تحت ${people[dups[id].parent]?.name || ''}`;
   $('pAdd').textContent = MALE_LINE && p.g === 'f' ? 'إضافة الزوج' : 'أضف أبناء / زوجة';
   $('per').showModal();
 }
@@ -1199,7 +1217,7 @@ $('ordL').addEventListener('keydown', e => {
 });
 $('ordSave').addEventListener('click', async () => {
   $('ordSave').disabled = true; $('ordE').textContent = 'جارٍ الحفظ…';
-  try { await rpc('tree_admin_order', { p_code: admin, p_parent: ordP, p_ids: ordIds }); open.add(ordP); await refresh(); $('ord').close(); }
+  try { await rpc('tree_admin_order', { p_code: admin, p_parent: ordP, p_ids: [...ordIds, ...Object.values(dups).filter(d => d.parent === ordP).map(d => d.id)] }); open.add(ordP); await refresh(); $('ord').close(); }
   catch (x) { $('ordE').textContent = x.message; }
   finally { $('ordSave').disabled = false; }
 });
@@ -1218,9 +1236,9 @@ $('pPhBtn').addEventListener('click', async () => {
 function drawSp(p) {
   const f = p.g === 'f';
   $('pSp').innerHTML = splitSp(p.spouse).map((x, i) => {
-    const ex = EX.test(x), l = !ex && spLinked(p, x), face = !ex && spFace(p, x), e = !ex && spi(p, x);
-    return `<div class="spc">${face ? avatar(face) : ''}<div><div class="hint">${f ? 'زوجها' : 'زوجته'}</div><b>${esc(l || (e && e.lin) ? spFull(p, x) + (/الله\)/.test(x) ? (f ? ' (رحمه الله)' : ' (رحمها الله)') : '') : spShow(x, f))}</b>
-      ${ex ? '' : `<div class="acts">${l ? `<button class="btn sm" type="button" data-spo="${esc(l.id)}">فتح ${f ? 'بطاقته' : 'بطاقتها'}</button>` : ''}<button class="btn sm" type="button" data-spe="${i}">${l ? 'تعديل الربط' : f ? 'صورة الزوج ونسبه' : 'صورة الزوجة ونسبها'}</button></div>`}</div></div>`;
+    const ex = EX.test(x), l = spLinked(p, x), face = spFace(p, x), e = spi(p, x);
+    return `<div class="spc">${face ? avatar(face) : ''}<div><div class="hint">${f ? 'زوجها' : 'زوجته'}</div><b>${esc(l || (e && e.lin) ? spFull(p, x) + (spShow(x, f).match(/ \((?:زوج سابق|زوجة سابقة|منفصلة|رحمه الله|رحمها الله)\)/g) || []).join('') : spShow(x, f))}</b>
+      ${ex && !l ? '' : `<div class="acts">${l ? `<button class="btn sm" type="button" data-spo="${esc(l.id)}">فتح ${f ? 'بطاقته' : 'بطاقتها'}</button>` : ''}${ex ? '' : `<button class="btn sm" type="button" data-spe="${i}">${l ? 'تعديل الربط' : f ? 'صورة الزوج ونسبه' : 'صورة الزوجة ونسبها'}</button>`}</div>`}</div></div>`;
   }).join('');
   loadPhotos();
 }
@@ -1231,8 +1249,8 @@ $('pSp').addEventListener('click', e => {
   if (d) openSp(splitSp(people[curP].spouse)[d.dataset.spe]);
 });
 function openSp(x) {
-  const p = people[curP], f = p.g === 'f', e = spi(p, x), near = new Set(chain(curP).map(a => a.id)); spName = bare(x);
-  const l = Object.values(people).filter(q => (q.g === 'f') !== f && !near.has(q.id) && !chain(q.id).some(a => a.id === curP)).map(q => [q.id, lineage(q.id), norm(q.name).split(' ')[0] === norm(spName).split(' ')[0]]).sort((a, b) => a[1].localeCompare(b[1], 'ar'));
+  const p = people[curP], f = p.g === 'f', e = spi(p, x), near = anc(curP); spName = bare(x);
+  const l = Object.values(people).filter(q => (q.g === 'f') !== f && !near.has(q.id) && !anc(q.id).has(curP)).map(q => [q.id, lineage(q.id), norm(q.name).split(' ')[0] === norm(spName).split(' ')[0]]).sort((a, b) => a[1].localeCompare(b[1], 'ar'));
   const opt = a => a.map(([i, t]) => `<option value="${esc(i)}">${esc(t)}</option>`).join(''), same = l.filter(a => a[2]);
   $('spLink').innerHTML = `<option value="">— ليس${f ? '' : 'ت'} من الشجرة —</option>${same.length ? `<optgroup label="أسماء مشابهة">${opt(same)}</optgroup>` : ''}<optgroup label="بقية الأسماء">${opt(l.filter(a => !a[2]))}</optgroup>`;
   $('spLink').value = spLinked(p, x)?.id || '';
@@ -1333,13 +1351,19 @@ $('eSave').addEventListener('click', async () => {
     let bad = '', did = false;
     for (const d of $('eWives').children) {
       const n = bare(d.querySelector('input').value), link = d.dataset.link;
-      if (!n || d.querySelector('.st').value || link === d.dataset.l0) continue;
+      if (!n || link === d.dataset.l0) continue;
       try { await rpc('tree_admin_spouse_set', { p_code: admin, p_id: curP, p_name: n, p_link: link || null, p_lin: spi(people[curP], n)?.lin || '', p_img: null }); did = true; }
       catch (x) { bad = `حُفظ التعديل، لكن تعذّر ربط «${n}»: ${x.message}`; }
     }
     await refresh(); $('per').close(); if (did || bad) showPerson(curP); $('pErr').textContent = bad; }
   catch (x) { $('pErr').textContent = x.message; }
   finally { $('eSave').disabled = false; }
+});
+$('pDup').addEventListener('click', async () => {
+  const b = $('pDup'), d = dups[curP]; if (!d) return;
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'تأكيد حذف السجل المكرر'; return; }
+  try { await rpc('tree_admin_delete', { p_code: admin, p_id: d.id }); await refresh(); $('per').close(); showPerson(curP); }
+  catch (x) { $('pErr').textContent = x.message; }
 });
 $('pDel').addEventListener('click', async () => {
   if ($('pDel').dataset.sure !== '1') { $('pDel').dataset.sure = '1'; $('pDel').textContent = 'تأكيد الحذف'; return; }
@@ -1370,7 +1394,7 @@ $('admForm').addEventListener('submit', async e => {
   } catch (x) { $('admErr').textContent = x.message; }
   finally { $('admGo').disabled = false; }
 });
-$('admOut').addEventListener('click', () => { admin = ''; store.set('tree-admin', ''); for (const i in imgs) if (who(i)?.g === 'f') delete imgs[i]; SP = {}; spP = {}; store.set('tree-key', ''); delete H['x-tree-key']; admUI(); $('adm').close(); loadAdmin(); lock(); });
+$('admOut').addEventListener('click', () => { admin = ''; store.set('tree-admin', ''); for (const i in imgs) if (who(i)?.g === 'f') delete imgs[i]; SP = {}; spP = {}; JO = {}; store.set('tree-key', ''); delete H['x-tree-key']; admUI(); $('adm').close(); loadAdmin(); lock(); });
 admUI();
 
 /* boot */
