@@ -104,6 +104,14 @@ label{display:grid;gap:6px;font-weight:600;font-size:15px}
 .chosen{background:var(--card);border-radius:10px;padding:10px 12px;font-size:15px}
 .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-start}
 .lin{font:600 18px/1.7 var(--ff);background:var(--card);border-radius:12px;padding:12px 14px}
+.sp{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px}
+.sp .av{width:26px;height:26px}
+.lk{background:none;border:0;padding:4px 2px;min-height:32px;color:var(--brn);font-weight:600;font-size:inherit;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.lk:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:6px}
+.spc{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
+.spc>div{flex:1;min-width:0}
+.spc .av{width:56px;height:56px}
+.spc .acts{margin-top:6px}
 .kv{display:grid;gap:4px;font-size:15px}
 .kv span{color:var(--soft)}
 .rq{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:8px}
@@ -315,6 +323,7 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
   <div class="db">
     <img class="big" id="pImg" alt="" hidden>
     <div class="lin" id="pLin"></div>
+    <div id="pSp"></div>
     <div class="kv" id="pKv"></div>
     <div id="pEdit" hidden>
       <div class="db" style="padding:0">
@@ -374,6 +383,25 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
   <div class="db"><div class="hint">اضغط الاسم للانتقال إلى فرعه في الشجرة.</div><div id="brL" style="display:grid;gap:18px"></div></div>
 </dialog>
 
+<!-- spouse details -->
+<dialog id="spD">
+  <form id="spForm">
+    <div class="dh"><h3 id="spTitle"></h3><button type="button" data-close aria-label="إغلاق">×</button></div>
+    <div class="db">
+      <label><span id="spLinkT"></span> <span class="hint">إذا كان الزوجان من العائلة فاختر الاسم ليرتبطا، وتُؤخذ الصورة والنسب من بطاقته</span><select id="spLink"></select></label>
+      <div id="spOut" style="display:grid;gap:16px">
+        <label>بقية النسب بعد الاسم <span class="hint" id="spLinH"></span><input id="spLin" maxlength="200" autocomplete="off" placeholder="بن أحمد بن علي …"></label>
+        <div><div style="font-weight:600;font-size:15px;margin-bottom:6px">الصورة <span class="hint" id="spImgH"></span></div>
+          <div id="spImg"></div>
+          <label class="chk" id="spRmL" style="margin-top:8px"><input type="checkbox" id="spRm"> حذف الصورة الحالية</label></div>
+      </div>
+      <label id="spPhoneL">رقم هاتفك <span class="hint">للمشرف فقط، ويظهر التعديل بعد موافقته</span><input id="spPhone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" style="text-align:right"></label>
+      <div id="spErr" class="hint" style="color:var(--accT);font-weight:600" role="alert"></div>
+      <div class="acts"><button class="btn p" type="submit" id="spGo"></button></div>
+    </div>
+  </form>
+</dialog>
+
 <!-- photo crop -->
 <dialog id="crop" style="width:min(380px,94vw)">
   <div class="dh"><h3>ضبط الصورة</h3><button type="button" data-close aria-label="إغلاق">×</button></div>
@@ -410,6 +438,7 @@ function takeKey() {
 if (store.get('tree-key')) H['x-tree-key'] = store.get('tree-key');
 takeKey();
 const ERR = {
+  no_spouse: 'لم يعد هذا الاسم مسجّلًا كزوج أو زوجة في هذه البطاقة — حدّث الصفحة.', ex_spouse: 'الزوجان مسجّلان منفصلين، فلا يمكن ربطهما.', bad_link: 'لا يمكن الربط بهذا الاسم.',
   bad_code: 'رمز العائلة غير صحيح.', stale: 'تغيّرت قائمة الإخوة أثناء الترتيب. أغلق النافذة وافتحها من جديد.', bad_admin: 'هذه العملية تحتاج رمز المشرف.', duplicate: 'هذا الاسم مسجّل مسبقًا تحت الوالد نفسه — اختر «اسمي موجود في الشجرة».',
   bad_parent: 'اختر والدًا أو والدة موجودًا في الشجرة.', name_required: 'اكتب الاسم.', not_found: 'لم يعد هذا الاسم موجودًا — حدّث الصفحة.',
   already_set: 'تم تعيين الرمزين مسبقًا.', weak_codes: 'رمز المشرف ٨ أحرف أو أرقام على الأقل.',
@@ -434,7 +463,7 @@ async function load() {
   for (const p of all) next[p.id] = { ...p, parent: p.parent || '', ts: Number(p.ts) };
   // حالة الطلاق محفوظة في جدول مقفل، ولا تصل إلا للمشرف
   if (admin) { try { for (const r of await rpc('tree_admin_spouses', { p_code: admin }) || []) if (next[r.person_id]) next[r.person_id].spouse = r.spouse; } catch {} }
-  people = next; loaded = true; $('msg').className = '';
+  people = next; await loadSpouses(); loaded = true; $('msg').className = '';
   render();
   if ($('reg').open) pickList();
 }
@@ -512,9 +541,27 @@ const SHADOW = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://ww
 const shaded = p => !!p && !!p.photo && !canSee(p);   // للزوار: ظل بدل صورة المرأة
 const avatar = p => shaded(p) ? `<img class="av" alt="" src="${SHADOW}">` : canSee(p) ? `<img class="av" alt="" data-ph="${esc(p.id)}"${imgOf(p) ? ` src="${imgOf(p)}"` : ''}>` : '';
 const cacheKey = p => `${location.origin}/__tree-photo/${p.id}/${p.photo}`;
+/* بيانات الأزواج: SP[شخص] = [{ name, link, lin, photo }]؛ وصورهم في spP بمعرّف خاص */
+let SP = {}, spP = {};
+const who = i => people[i] || spP[i];
+const spi = (p, n) => (SP[p?.id] || []).find(x => x.name === bare(n));
+const spLinked = (p, n) => { const e = spi(p, n); return e && e.link && people[e.link] || null; };
+const spFace = (p, n) => { const l = spLinked(p, n), e = spi(p, n); return l || (e && e.photo ? spP[e.pid] : null); };
+/* الاسم مع نسبه: من بطاقته إن كان من الشجرة، وإلا كما كُتب */
+const spFull = (p, n) => { const l = spLinked(p, n), e = spi(p, n); return l ? lineage(l.id) : bare(n) + (e && e.lin ? ' ' + e.lin : ''); };
+async function loadSpouses() {
+  let l; try { l = await (admin ? rpc('tree_admin_spouse_info', { p_code: admin }) : rpc('tree_spouse_info', {})) || []; } catch { return; }
+  const a = {}, b = {};
+  for (const r of l) {
+    const list = a[r.person_id] ||= [], pid = `s~${r.person_id}~${list.length}`, e = { name: r.name, link: r.link || '', lin: r.lin || '', photo: Number(r.photo) || 0, pid };
+    list.push(e);
+    if (e.photo) b[pid] = { id: pid, photo: e.photo, g: people[r.person_id]?.g === 'f' ? 'm' : 'f', of: r.person_id, sn: r.name };
+  }
+  SP = a; spP = b;
+}
 async function loadPhotos() {
   const ids = [...new Set([...document.querySelectorAll('[data-ph]')].map(e => e.dataset.ph))];
-  let need = ids.map(i => people[i]).filter(p => canSee(p) && !imgOf(p) && !busy.has(p.id));
+  let need = ids.map(who).filter(p => canSee(p) && !imgOf(p) && !busy.has(p.id));
   if (!need.length) return;
   need.forEach(p => busy.add(p.id));
   const put = (p, src) => {
@@ -528,6 +575,12 @@ async function loadPhotos() {
     if (box) {
       const hit = await Promise.all(need.map(async p => { if (p.g === 'f') return false; const r = await box.match(cacheKey(p)).catch(() => null); if (r) put(p, await r.text()); return !!r; }));
       need = need.filter((p, i) => !hit[i]);
+    }
+    const sps = need.filter(p => p.of); need = need.filter(p => !p.of);
+    for (let i = 0; i < sps.length; i += 40) {
+      const part = sps.slice(i, i + 40), ids = [...new Set(part.map(p => p.of))];
+      const rows = await (admin ? rpc('tree_admin_spouse_photos', { p_code: admin, p_ids: ids }) : rpc('tree_spouse_photos', { p_ids: ids })) || [];
+      for (const p of part) { const r = rows.find(x => x.person_id === p.of && x.name === p.sn); if (r) { put(p, r.img); if (box && p.g !== 'f') box.put(cacheKey(p), new Response(r.img)).catch(() => {}); } }
     }
     for (let i = 0; i < need.length; i += 40) {
       const part = need.slice(i, i + 40);
@@ -625,13 +678,13 @@ function other(p) {
 /* في البيانات: «الاسم (سابقة) (رحمها الله)» أو «الاسم (منفصلة)»، والعرض حسب الجنس */
 const spShow = (str, f) => f ? String(str || '').replace(/رحمها الله/g, 'رحمه الله').replace(/\(سابقة\)/g, '(زوج سابق)') : String(str || '').replace(/\(سابقة\)/g, '(زوجة سابقة)');
 const spText = p => spShow(p.spouse, p.g === 'f');
-function lineage(id) {
+function lineage(id, full) {
   const c = chain(id); let end = '';
   return c.map((p, i) => {
     if (i === 0) return p.name;
     const child = c[i - 1];   // p هو والد/والدة child
     if (p.g === 'f') {
-      const dad = other(child);
+      const o = other(child), dad = o && full && i === 1 ? spFull(p, o) : o;
       if (dad) { end += ')'; return (child.g === 'f' ? ' بنت ' : ' بن ') + dad + (child.g === 'f' ? ' (وأمها ' : ' (وأمه ') + p.name; }
       return (child.g === 'f' ? ' ابنة ' : ' ابن ') + p.name;
     }
@@ -646,6 +699,19 @@ function depth() {
 }
 
 /* ---------- render tree ---------- */
+const spRow = p => splitSp(p.spouse).map(x => {
+  const t = esc(spShow(x, p.g === 'f')), l = !EX.test(x) && spLinked(p, x), f = !EX.test(x) && p.g === 'f' ? spFace(p, x) : null;
+  return (f ? avatar(f) : '') + (l ? `<button type="button" class="lk" data-go="${esc(l.id)}">${t}</button>` : `<span>${t}</span>`);
+}).join('<span>،</span>');
+/* أبناء الشخص مع أبنائه المسجّلين تحت زوجه من الشجرة نفسها */
+function allKids(p) {
+  const out = [...(kidsOf[p.id] || [])];
+  for (const x of splitSp(p.spouse)) {
+    const l = spLinked(p, x), back = l && (SP[l.id] || []).find(e => e.link === p.id); if (!back) continue;
+    for (const k of kidsOf[l.id] || []) if (bare(other(k)) === back.name && !out.some(o => norm(o.name) === norm(k.name))) out.push(k);
+  }
+  return out;
+}
 function render() {
   index(); paint();
   const all = Object.values(people);
@@ -663,7 +729,7 @@ function render() {
       <button class="tg ${ks.length ? '' : 'no'}" data-t="${esc(p.id)}" aria-expanded="${o}" aria-label="فتح أو طي فرع ${esc(p.name)}">${o ? '−' : '+'}</button>
       <button class="nm" data-p="${esc(p.id)}">${avatar(p)}${esc(p.name)}</button>
       ${p.dead ? `<span class="dead">${p.g === 'f' ? 'رحمها الله' : 'رحمه الله'}</span>` : ''}
-      ${p.spouse ? `<span class="sp">${p.g === 'f' ? 'زوجها' : 'زوجته'}: ${esc(spText(p))}</span>` : ''}
+      ${p.spouse ? `<span class="sp">${p.g === 'f' ? 'زوجها' : 'زوجته'}: ${spRow(p)}</span>` : ''}
       ${ks.length ? `<span class="ct">${desc(p.id)} من الذرية</span>` : ''}
     </div>${ks.length && o ? `<ul>${groups(p, ks)}</ul>` : ''}</li>`;
   };
@@ -694,16 +760,20 @@ $('brBtn').addEventListener('click', () => {
 });
 $('brL').addEventListener('click', e => {
   const b = e.target.closest('[data-b]'); if (!b) return;
-  const id = b.dataset.b; $('brD').close(); if (!people[id]) return;
+  $('brD').close(); goTo(b.dataset.b);
+});
+function goTo(id) {
+  if (!people[id]) return;
   $('q').value = ''; chain(id).forEach(a => open.add(a.id)); render();
   const li = [...$('tree').querySelectorAll('[data-p]')].find(x => x.dataset.p === id)?.closest('li'); if (!li) return;
   document.documentElement.style.setProperty('--barh', document.querySelector('.bar').offsetHeight + 12 + 'px');
   li.firstElementChild.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   li.classList.add('here'); setTimeout(() => li.classList.remove('here'), 2500);
-});
+}
 $('tree').addEventListener('click', e => {
-  const t = e.target.closest('[data-t]'), n = e.target.closest('[data-p]');
-  if (t) { const id = t.dataset.t; open.has(id) ? open.delete(id) : open.add(id); render(); }
+  const t = e.target.closest('[data-t]'), n = e.target.closest('[data-p]'), go = e.target.closest('[data-go]');
+  if (go) goTo(go.dataset.go);
+  else if (t) { const id = t.dataset.t; open.has(id) ? open.delete(id) : open.add(id); render(); }
   else if (n) showPerson(n.dataset.p);
   else if (e.target.id === 'startRoot') openReg('root');
 });
@@ -888,6 +958,7 @@ const wa = d => `https://wa.me/${encodeURIComponent(d)}`;
 function describe(p) {
   if (p.only_photo) return [['صورة لـ', people[p.head] ? lineage(p.head) : 'شخص لم يعد موجودًا']];
   const hf = (p.head ? people[p.head]?.g : p.g) === 'f';
+  if (p.sp) return [['موجود', people[p.head] ? lineage(p.head) : 'شخص لم يعد موجودًا'], [hf ? 'بيانات الزوج' : 'بيانات الزوجة', p.sp.name + (p.sp.lin ? ' ' + p.sp.lin : '')], ['ربط ببطاقة', p.sp.link ? (people[p.sp.link] ? lineage(p.sp.link) : 'شخص لم يعد موجودًا') : '']].filter(r => r[1]);
   const kids = (p.kids || []).filter(k => k.name).map(k => (k.mother && /،/.test(p.spouse || '') ? `${k.name} (${k.g === 'f' ? (hf ? 'أبوها' : 'أمها') : (hf ? 'أبوه' : 'أمه')} ${k.mother})` : k.name) + (k.dead ? ' — متوفى' : ''));
   const who = p.head ? (people[p.head] ? lineage(p.head) : 'شخص لم يعد موجودًا')
     : `${p.name || ''}${p.parent ? (p.g === 'f' ? ' بنت ' : ' بن ') + (people[p.parent] ? lineage(p.parent) : '؟') : ' (أصل جديد)'}`;
@@ -908,6 +979,7 @@ function reqGenders(p) {
 function reqPhotos(p) {
   const own = g => g === 'f' ? ' (لك فقط)' : '';
   const l = [[p.photo, (p.only_photo ? 'الصورة الجديدة' : (p.head ? people[p.head]?.name : p.name)) + own(p.head ? people[p.head]?.g : p.g)], ...(p.kids || []).map(k => [k.photo, k.name + own((oldKid(p, k) || k).g)])].filter(x => okImg(x[0]));
+  if (p.sp && okImg(p.sp.img)) l.push([p.sp.img, p.sp.name + own(people[p.head]?.g === 'f' ? 'm' : 'f')]);
   if (p.only_photo && people[p.head]?.photo) l.push([imgOf(people[p.head]), 'الحالية', p.head]);
   return l.length ? `<div class="rqp">${l.map(([s, n, id]) => `<figure><img alt="" src="${s}"${id ? ` data-ph="${esc(id)}"` : ''}>${esc(n)}</figure>`).join('')}</div>` : '';
 }
@@ -996,14 +1068,13 @@ function showPerson(id) {
   $('pUpBtn').hidden = !admin || !!people[p.parent];
   $('pEditBtn').hidden = !admin;
   $('pName').textContent = p.name;
-  $('pLin').textContent = lineage(id);
-  const ks = kidsOf[id] || [], par = people[p.parent];
+  $('pLin').textContent = lineage(id, true); drawSp(p);
+  const ks = kidsOf[id] || [], par = people[p.parent], oth = par && other(p) ? spFull(par, other(p)) : '';
   const rows = [
-    [p.g === 'f' ? 'زوجها' : 'زوجته', spText(p)],
-    ['الأب', par && (par.g === 'f' ? other(p) : par.name)],
-    ['الأم', par && (par.g === 'f' ? par.name : other(p))],
-    ['الأبناء', ks.map(k => k.name).join('، ')],
-    ['عدد الذرية', ks.length ? String(desc(id)) : '']
+    ['الأب', par && (par.g === 'f' ? oth : par.name)],
+    ['الأم', par && (par.g === 'f' ? par.name : oth)],
+    ['الأبناء', allKids(p).map(k => k.name).join('، ')],
+    ['عدد الذرية', String(allKids(p).reduce((n, k) => n + 1 + desc(k.id), 0) || '')]
   ].filter(r => r[1]);
   $('pKv').innerHTML = rows.map(([k, v]) => `<div><span>${k}: </span>${esc(v)}</div>`).join('')
     + (admin && phones[id] ? `<div><span>الهاتف: </span><a href="${wa(phones[id])}" target="_blank" rel="noopener" dir="ltr">+${esc(phones[id])}</a></div>` : '');
@@ -1077,6 +1148,55 @@ $('pPhBtn').addEventListener('click', async () => {
   $('phSend').textContent = admin ? 'حفظ الصورة' : 'إرسال للمراجعة'; $('pErr').textContent = '';
   $('phHint').textContent = people[curP]?.g === 'f' ? 'تظهر في الشجرة صورة ظل فقط، والصورة نفسها لا يراها إلا المشرف، ورقمك لا يراه غيره' : 'تظهر الصورة بعد موافقة المشرف، ورقمك لا يراه غيره';
   $('pImg').hidden = true; $('pPhoto').hidden = false; $('pActs').hidden = true;
+});
+/* بطاقات الأزواج داخل بطاقة الشخص */
+function drawSp(p) {
+  const f = p.g === 'f';
+  $('pSp').innerHTML = splitSp(p.spouse).map((x, i) => {
+    const ex = EX.test(x), l = !ex && spLinked(p, x), face = !ex && spFace(p, x), e = !ex && spi(p, x);
+    return `<div class="spc">${face ? avatar(face) : ''}<div><div class="hint">${f ? 'زوجها' : 'زوجته'}</div><b>${esc(l || (e && e.lin) ? spFull(p, x) + (/الله\)/.test(x) ? (f ? ' (رحمه الله)' : ' (رحمها الله)') : '') : spShow(x, f))}</b>
+      ${ex ? '' : `<div class="acts">${l ? `<button class="btn sm" type="button" data-spo="${esc(l.id)}">فتح ${f ? 'بطاقته' : 'بطاقتها'}</button>` : ''}<button class="btn sm" type="button" data-spe="${i}">${l ? 'تعديل الربط' : f ? 'صورة الزوج ونسبه' : 'صورة الزوجة ونسبها'}</button></div>`}</div></div>`;
+  }).join('');
+  loadPhotos();
+}
+let spName = '';
+$('pSp').addEventListener('click', e => {
+  const o = e.target.closest('[data-spo]'), d = e.target.closest('[data-spe]');
+  if (o) { $('per').close(); showPerson(o.dataset.spo); $('per').scrollTop = 0; }
+  if (d) openSp(splitSp(people[curP].spouse)[d.dataset.spe]);
+});
+function openSp(x) {
+  const p = people[curP], f = p.g === 'f', e = spi(p, x), near = new Set(chain(curP).map(a => a.id)); spName = bare(x);
+  const l = Object.values(people).filter(q => (q.g === 'f') !== f && !near.has(q.id) && !chain(q.id).some(a => a.id === curP)).map(q => [q.id, lineage(q.id), norm(q.name).split(' ')[0] === norm(spName).split(' ')[0]]).sort((a, b) => a[1].localeCompare(b[1], 'ar'));
+  const opt = a => a.map(([i, t]) => `<option value="${esc(i)}">${esc(t)}</option>`).join(''), same = l.filter(a => a[2]);
+  $('spLink').innerHTML = `<option value="">— ليس${f ? '' : 'ت'} من الشجرة —</option>${same.length ? `<optgroup label="أسماء مشابهة">${opt(same)}</optgroup>` : ''}<optgroup label="بقية الأسماء">${opt(l.filter(a => !a[2]))}</optgroup>`;
+  $('spLink').value = spLinked(p, x)?.id || '';
+  $('spTitle').textContent = `${f ? 'زوج' : 'زوجة'} ${p.name}: ${spName}`;
+  $('spLinkT').textContent = f ? 'هل الزوج من هذه الشجرة؟' : 'هل الزوجة من هذه الشجرة؟';
+  $('spLinH').textContent = `يظهر بعد «${spName}»`; $('spLin').value = e?.lin || ''; $('spLin').placeholder = f ? 'بن أحمد بن علي …' : 'بنت أحمد بن علي …';
+  $('spImgH').textContent = f ? 'اختيارية' : 'لا يراها إلا المشرف، وتظهر للعائلة صورة ظل';
+  photoField($('spImg'), e?.photo ? 'تغيير الصورة' : 'اختيار صورة');
+  $('spRm').checked = false; $('spRmL').hidden = !admin || !e?.photo;
+  $('spPhoneL').hidden = !!admin; $('spPhone').value = store.get('tree-phone'); $('spGo').textContent = admin ? 'حفظ' : 'إرسال للمراجعة';
+  $('spErr').textContent = ''; spToggle(); $('spD').showModal();
+}
+const spToggle = () => { $('spOut').style.display = $('spLink').value ? 'none' : 'grid'; };
+$('spLink').addEventListener('change', spToggle);
+$('spForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const p = people[curP], link = $('spLink').value, lin = $('spLin').value.trim().replace(/\s+/g, ' '), img = link ? '' : $('spImg').dataset.img, phone = $('spPhone').value.trim();
+  if (!admin && phone.replace(/\D/g, '').length < 8) { $('spErr').textContent = 'اكتب رقم هاتفك.'; return; }
+  const old = spi(p, spName);
+  if (!admin && !img && link === (spLinked(p, spName)?.id || '') && lin === (old?.lin || '')) { $('spErr').textContent = 'لم تغيّر شيئًا بعد.'; return; }
+  $('spGo').disabled = true; $('spErr').textContent = 'جارٍ الحفظ…';
+  try {
+    if (admin) { await rpc('tree_admin_spouse_set', { p_code: admin, p_id: curP, p_name: spName, p_link: link || null, p_lin: lin, p_img: img || (!link && $('spRm').checked ? '' : null) }); await refresh(); $('spD').close(); $('per').close(); showPerson(curP); }
+    else {
+      await rpc('tree_submit', { p_phone: phone, p_payload: { head: curP, kids: [], sp: { name: spName, link, lin, img } } }); store.set('tree-phone', phone);
+      $('spD').close(); $('per').close(); $('msg').className = ''; $('msg').textContent = 'وصلت البيانات، شكرًا لك. ستظهر في الشجرة بعد مراجعة المشرف.'; $('msg').scrollIntoView({ block: 'center' });
+    }
+  } catch (x) { $('spErr').textContent = x.message; }
+  finally { $('spGo').disabled = false; }
 });
 $('phCancel').addEventListener('click', () => { $('pPhoto').hidden = true; $('pActs').hidden = false; $('pImg').hidden = !people[curP]?.photo; $('pErr').textContent = ''; });
 $('phSend').addEventListener('click', async () => {
@@ -1175,7 +1295,7 @@ $('admForm').addEventListener('submit', async e => {
   } catch (x) { $('admErr').textContent = x.message; }
   finally { $('admGo').disabled = false; }
 });
-$('admOut').addEventListener('click', () => { admin = ''; store.set('tree-admin', ''); for (const i in imgs) if (people[i]?.g === 'f') delete imgs[i]; store.set('tree-key', ''); delete H['x-tree-key']; admUI(); $('adm').close(); loadAdmin(); lock(); });
+$('admOut').addEventListener('click', () => { admin = ''; store.set('tree-admin', ''); for (const i in imgs) if (who(i)?.g === 'f') delete imgs[i]; SP = {}; spP = {}; store.set('tree-key', ''); delete H['x-tree-key']; admUI(); $('adm').close(); loadAdmin(); lock(); });
 admUI();
 
 /* boot */
