@@ -528,8 +528,9 @@ $('famF').addEventListener('submit', async e => {
   e.preventDefault(); const n = $('famN').value.trim(), old = fams.find(f => f.id === famEdit); if (n.length < 2) return;
   $('famGo').disabled = true;
   try {
-    await rpc('tree_admin_family_set', { p_code: admin, p_id: famEdit || null, p_name: n, p_open: old ? old.open : false });
-    famForm(); await loadFams(); famTitle('عائلة ' + fam.name);
+    const id = await rpc('tree_admin_family_set', { p_code: admin, p_id: famEdit || null, p_name: n, p_open: old ? old.open : false });
+    famForm(); await loadFams();
+    if (!old && fams.some(f => f.id === id)) await showFam(id); else famTitle('عائلة ' + fam.name);   // عائلة جديدة: انتقل إلى شجرتها
   } catch (x) { $('famE').textContent = x.message; }
   finally { $('famGo').disabled = false; }
 });
