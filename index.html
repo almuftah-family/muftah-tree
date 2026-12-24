@@ -102,7 +102,11 @@ label{display:grid;gap:6px;font-weight:600;font-size:15px}
 .fromT{grid-column:1/-1;display:grid;gap:8px}
 .wife .fromT button{padding:6px 14px;font-weight:600;text-align:start}
 .wife .fromT .ftb{border-color:var(--acc);justify-self:start}
-.ftl{display:grid;gap:6px;max-height:230px;overflow:auto}
+.ftl{display:grid;gap:6px;max-height:280px;overflow:auto}
+.fromT .ftl button,.fromT .ftm button{display:flex;gap:8px;align-items:center;justify-content:space-between;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;text-align:start;font-weight:500;font-size:15px;line-height:1.6}
+.fromT .ftl button b{color:var(--accT);font-weight:700}
+.fromT .ftl small{flex:none;font-size:12px;color:var(--soft);border:1px solid var(--line);border-radius:99px;padding:1px 9px}
+.ftm{display:flex;flex-wrap:wrap;gap:6px}.ftm:empty{display:none}
 .ftc{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--acc);border-radius:10px;padding:8px 12px;font-size:14px}
 .wife{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center}
 .kx{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.kx select{flex:1 1 160px;width:auto}
@@ -425,7 +429,7 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
   <form id="spForm">
     <div class="dh"><h3 id="spTitle"></h3><button type="button" data-close aria-label="إغلاق">×</button></div>
     <div class="db">
-      <label><span id="spLinkT"></span> <span class="hint">إذا كان الزوجان من العائلة فاختر الاسم ليرتبطا، وتُؤخذ الصورة والنسب من بطاقته</span><select id="spLink"></select></label>
+      <label><span id="spLinkT"></span> <span class="hint">إذا كان الزوجان من العائلة فاختر الاسم ليرتبطا، وتُؤخذ الصورة والنسب من بطاقته</span></label><input type="hidden" id="spLink"><div class="fromT" id="spPick"></div>
       <div id="spOut" style="display:grid;gap:16px">
         <label>بقية النسب بعد الاسم <span class="hint" id="spLinH"></span><input id="spLin" maxlength="200" autocomplete="off" placeholder="بن أحمد بن علي …"></label>
         <div><div style="font-weight:600;font-size:15px;margin-bottom:6px">الصورة <span class="hint" id="spImgH"></span></div>
@@ -1008,18 +1012,18 @@ function attachTree(d, v, id) {
   const t = document.createElement('div'); t.className = 'fromT'; d.append(t);
   t.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.fsgo) { t.querySelector('[data-fs]').value = b.dataset.fsgo; treeList(d); t.querySelector('[type=search]').focus(); return; }
     if (b.dataset.pick) { treePick(d, b.dataset.pick); if (d.parentElement === $('wives')) syncWives(); }
     else if (b.dataset.x === 'un') { d.dataset.link = ''; d.dataset.open = ''; }
     else d.dataset.open = d.dataset.open ? '' : '1';
     fromTree(d); (t.querySelector('[type=search]') || t.querySelector('button'))?.focus();
   });
   t.addEventListener('input', () => treeList(d));
-  t.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); t.querySelector('[data-pick]')?.click(); } });
+  t.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.type === 'search') { e.preventDefault(); if (e.target.value.trim()) t.querySelector('[data-pick]')?.click(); } });
   d.querySelector('.st').addEventListener('change', () => fromTree(d));
 }
 /* من يمكن اختياره زوجًا: أهل الشجرة، وللمشرف كل العوائل */
 const cands = () => [...Object.values(people), ...Object.values(ALL).filter(p => fam.id && p.family !== fam.id)];
-const candT = p => lineage(p.id) + (people[p.id] ? '' : ` — عائلة ${famLbl(p.id)}`);
 /* صاحب البيانات: جنسه، ومن لا يصح ربطه به (أصوله وذريته) */
 function treeCtx(d) {
   if (d.parentElement !== $('wives')) return { f: $('eG').value === 'f', self: curP, up: curP };
@@ -1028,19 +1032,39 @@ function treeCtx(d) {
 function fromTree(d) {
   const { f } = treeCtx(d), t = d.querySelector('.fromT'), l = card(d.dataset.link);
   if (l) { t.innerHTML = `<div class="ftc"><span><span class="hint">${people[l.id] ? 'من الشجرة' : 'من عائلة ' + esc(famLbl(l.id))}: </span>${esc(lineage(l.id))}</span><button type="button" data-x="un">إلغاء الربط</button></div>`; return; }
-  t.innerHTML = `<button type="button" class="ftb" aria-expanded="${!!d.dataset.open}">${f ? 'الزوج من الشجرة' : 'الزوجة من الشجرة'}</button>${d.dataset.open ? `<input type="search" autocomplete="off" aria-label="ابحث في الشجرة" placeholder="${f ? 'اكتب اسمه أو اسم والده' : 'اكتب اسمها أو اسم والدها'}"><div class="ftl"></div>` : ''}`;
+  t.innerHTML = `<button type="button" class="ftb" aria-expanded="${!!d.dataset.open}">${f ? 'الزوج من الشجرة' : 'الزوجة من الشجرة'}</button>${d.dataset.open ? pickBox(f, d.dataset.famIn || fam.id) : ''}`;
   if (d.dataset.open) treeList(d);
 }
+/* قائمة الاختيار المشتركة: عائلة محددة، وخانة بحث، ونتائج يظهر معها النسب واسم العائلة */
+const SKIP = new Set(['بن', 'بنت', 'ابن', 'ابنه', 'وامه', 'وامها']);
+const wordsOf = t => norm(t).replace(/[()،—-]/g, ' ').split(' ').filter(w => w && !SKIP.has(w));
+/* ٣ = الاسم ثم الأب ثم الجد بالترتيب، ٢ = الاسم ثم أحد أجداده، ١ = الكلمات في أي موضع من النسب */
+function fit(w, q) {
+  if (!q.length || !w.length) return 0;
+  if (q.every((x, i) => w[i]?.startsWith(x))) return 3;
+  let i = 0; if (w[0].startsWith(q[0])) for (const x of w) if (i < q.length && x.startsWith(q[i])) i++;
+  return i === q.length ? 2 : q.every(x => w.some(y => y.startsWith(x))) ? 1 : 0;
+}
+const pickBox = (f, fs) => `${admin && fams.length > 1 ? `<label>ابحث في<select data-fs aria-label="العائلة">${fams.map(x => `<option value="${esc(x.id)}"${x.id === fs ? ' selected' : ''}>عائلة ${esc(x.name)}${x.id === fam.id ? ' (هذه الشجرة)' : ''}</option>`).join('')}<option value="*"${fs === '*' ? ' selected' : ''}>كل العوائل</option></select></label>` : ''}
+  <input type="search" autocomplete="off" aria-label="ابحث في الشجرة" placeholder="${f ? 'اسمه ثم اسم والده، مثل: أحمد محسن' : 'اسمها ثم اسم والدها، مثل: منى محسن'}"><div class="ftl"></div><div class="ftm"></div>`;
+function pickFill(box, ok, typedName) {
+  const l = box.querySelector('.ftl'); if (!l) return;
+  const sel = box.querySelector('[data-fs]'), fs = sel ? sel.value : '*', typed = wordsOf(typedName), q = wordsOf(box.querySelector('[type=search]').value), key = q.length ? q : typed;
+  const all = cands().filter(ok).map(p => { const t = lineage(p.id), w = wordsOf(t); return { id: p.id, n: p.name, t, fm: people[p.id] ? fam.id : p.family, r: fit(w, key), x: key.filter((k, i) => w[i] === k).length }; });
+  const here = all.filter(p => fs === '*' || p.fm === fs), best = a => { const m = a.filter(p => p.r > 1); return m.length ? m : a.filter(p => p.r); };
+  let hit = best(here); const like = !q.length && hit.length; if (!q.length && !hit.length) hit = here;
+  hit.sort((a, b) => b.r - a.r || b.x - a.x || a.t.localeCompare(b.t, 'ar'));
+  l.innerHTML = (like ? '<div class="hint">أسماء مشابهة للاسم المكتوب. اكتب في البحث لغيرها.</div>' : '')
+    + (hit.slice(0, 50).map(p => `<button type="button" data-pick="${esc(p.id)}"><span><b>${esc(p.n)}</b>${esc(p.t.slice(p.n.length))}</span>${sel ? `<small>${esc(famName(p.fm))}</small>` : ''}</button>`).join('') || '<div class="hint">لا يوجد اسم مطابق هنا.</div>')
+    + (hit.length > 50 ? `<div class="hint">تظهر أول 50 نتيجة من ${hit.length}. أضف اسم الوالد لتقليلها.</div>` : '');
+  l.scrollTop = 0;
+  // الاسم نفسه في عوائل أخرى
+  box.querySelector('.ftm').innerHTML = fs === '*' || !key.length ? '' : fams.filter(x => x.id !== fs).map(x => [x, all.filter(p => p.fm === x.id && p.r > 1).length]).filter(x => x[1]).map(([x, n]) => `<button type="button" data-fsgo="${esc(x.id)}">في عائلة ${esc(x.name)}: ${n}</button>`).join('');
+}
 function treeList(d) {
-  const { f, self, up } = treeCtx(d), box = d.querySelector('.ftl'); if (!box) return;
-  const q = norm(d.querySelector('.fromT [type=search]').value).split(' ').filter(Boolean), typed = norm(d.querySelector('input').value).split(' ').filter(Boolean);
-  const near = anc(up), used = new Set([...d.parentElement.children].map(x => x.dataset.link));
-  const all = cands().filter(p => (p.g === 'f') !== f && !near.has(p.id) && !used.has(p.id) && !(self && anc(p.id).has(self))).map(p => ({ id: p.id, t: candT(p), first: norm(p.name) }));
-  // الأقرب أولًا: ما يُكتب في البحث، أو الاسم المكتوب في الخانة
-  const key = q.length ? q : typed, rank = p => key.length && p.first.startsWith(key[0]) ? 1 + key.filter(x => norm(p.t).split(' ').includes(x)).length : 0;
-  const hit = all.filter(p => { const w = norm(p.t).split(' '); return q.every(x => w.some(y => y.startsWith(x))); })
-    .sort((a, b) => rank(b) - rank(a) || a.t.localeCompare(b.t, 'ar'));
-  box.innerHTML = hit.map(p => `<button type="button" data-pick="${esc(p.id)}">${esc(p.t)}</button>`).join('') || '<div class="hint">لا يوجد اسم مطابق في الشجرة.</div>';
+  const { f, self, up } = treeCtx(d), near = anc(up), used = new Set([...d.parentElement.children].map(x => x.dataset.link)), sel = d.querySelector('[data-fs]');
+  if (sel) d.dataset.famIn = sel.value;
+  pickFill(d.querySelector('.fromT'), p => (p.g === 'f') !== f && !near.has(p.id) && !used.has(p.id) && !(self && anc(p.id).has(self)), d.querySelector('input').value);
 }
 function treePick(d, id) {
   const p = card(id), i = d.querySelector('input'); if (!p) return;
@@ -1382,10 +1406,8 @@ $('pSp').addEventListener('click', e => {
 });
 function openSp(x) {
   const p = people[curP], f = p.g === 'f', e = spi(p, x), near = anc(curP); spName = bare(x);
-  const now = spLinked(p, x), l = [...cands(), ...(now && !admin && !people[now.id] ? [now] : [])].filter(q => (q.g === 'f') !== f && !near.has(q.id) && !anc(q.id).has(curP)).map(q => [q.id, candT(q), norm(q.name).split(' ')[0] === norm(spName).split(' ')[0]]).sort((a, b) => a[1].localeCompare(b[1], 'ar'));
-  const opt = a => a.map(([i, t]) => `<option value="${esc(i)}">${esc(t)}</option>`).join(''), same = l.filter(a => a[2]);
-  $('spLink').innerHTML = `<option value="">— ليس${f ? '' : 'ت'} من الشجرة —</option>${same.length ? `<optgroup label="أسماء مشابهة">${opt(same)}</optgroup>` : ''}<optgroup label="بقية الأسماء">${opt(l.filter(a => !a[2]))}</optgroup>`;
-  $('spLink').value = spLinked(p, x)?.id || '';
+  spFs = fam.id; spOpen = false; spOk = q => (q.g === 'f') !== f && !near.has(q.id) && !anc(q.id).has(curP);
+  $('spLink').value = spLinked(p, x)?.id || ''; spDraw();
   $('spTitle').textContent = `${f ? 'زوج' : 'زوجة'} ${p.name}: ${spName}`;
   $('spLinkT').textContent = (f ? 'هل الزوج من هذه الشجرة' : 'هل الزوجة من هذه الشجرة') + (admin && fams.length > 1 ? ' أو من عائلة أخرى؟' : '؟');
   $('spLinH').textContent = `يظهر بعد «${spName}»`; $('spLin').value = e?.lin || ''; $('spLin').placeholder = f ? 'بن أحمد بن علي …' : 'بنت أحمد بن علي …';
@@ -1396,7 +1418,23 @@ function openSp(x) {
   $('spErr').textContent = ''; spToggle(); $('spD').showModal();
 }
 const spToggle = () => { $('spOut').style.display = $('spLink').value ? 'none' : 'grid'; };
-$('spLink').addEventListener('change', spToggle);
+/* اختيار الزوج داخل نافذة بياناته */
+let spFs = '', spOpen = false, spOk = () => false;
+const spFill = () => { const x = $('spPick').querySelector('[data-fs]'); if (x) spFs = x.value; pickFill($('spPick'), spOk, spName); };
+function spDraw() {
+  const f = people[curP].g === 'f', l = card($('spLink').value);
+  $('spPick').innerHTML = l ? `<div class="ftc"><span><span class="hint">عائلة ${esc(people[l.id] ? fam.name : famLbl(l.id))}: </span>${esc(lineage(l.id))}</span><button type="button" class="btn sm" data-x="un">إلغاء الربط</button></div>`
+    : `<button type="button" class="btn sm" data-x="open" aria-expanded="${spOpen}" style="justify-self:start">${f ? 'اختيار الزوج من الشجرة' : 'اختيار الزوجة من الشجرة'}</button>${spOpen ? pickBox(f, spFs) : ''}`;
+  if (!l && spOpen) spFill();
+}
+$('spPick').addEventListener('input', spFill);
+$('spPick').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.type === 'search') { e.preventDefault(); if (e.target.value.trim()) $('spPick').querySelector('[data-pick]')?.click(); } });
+$('spPick').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.fsgo) { $('spPick').querySelector('[data-fs]').value = b.dataset.fsgo; spFill(); return; }
+  if (b.dataset.pick) { $('spLink').value = b.dataset.pick; spOpen = false; } else if (b.dataset.x === 'un') $('spLink').value = ''; else spOpen = !spOpen;
+  spDraw(); spToggle(); ($('spPick').querySelector('[type=search]') || $('spPick').querySelector('button'))?.focus();
+});
 $('spForm').addEventListener('submit', async e => {
   e.preventDefault();
   const p = people[curP], link = $('spLink').value, lin = $('spLin').value.trim().replace(/\s+/g, ' '), img = link ? '' : $('spImg').dataset.img, phone = $('spPhone').value.trim();
