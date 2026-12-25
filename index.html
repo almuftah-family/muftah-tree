@@ -311,6 +311,11 @@ body:has(#instBar:not([hidden])){padding-bottom:84px}
       <div class="acts"><button class="btn p sm" type="submit" id="famGo">إضافة</button><button class="btn sm" type="button" id="famNo" hidden>إلغاء</button></div>
     </form>
     <div class="hint" id="famE" role="alert" style="color:var(--accT);font-weight:600"></div>
+    <div style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px">
+      <div class="acts"><button class="btn sm" type="button" id="xlGo">حفظ نسخة إكسل لكل العوائل</button></div>
+      <div class="hint">ينزّل ملفًا فيه أسماء كل العوائل وأنسابها وأزواجها وهواتفها، دون الصور. الملف خاص بك، فاحفظه في مكان آمن.</div>
+      <div class="hint" id="xlE" role="status" style="color:var(--accT);font-weight:600"></div>
+    </div>
   </div>
 </dialog>
 
@@ -1567,6 +1572,90 @@ $('admForm').addEventListener('submit', async e => {
 });
 $('admOut').addEventListener('click', () => { admin = ''; loadFams(); store.set('tree-admin', ''); for (const i in imgs) if (who(i)?.g === 'f') delete imgs[i]; SP = {}; spP = {}; JO = {}; KIN = {}; ALL = {}; store.set('tree-key', ''); delete H['x-tree-key']; admUI(); $('adm').close(); loadAdmin(); lock(); });
 admUI();
+
+/* نسخة إكسل لكل العوائل (للمشرف): قراءة فقط، لا تغيّر شيئًا في قاعدة البيانات */
+const xml = s => String(s ?? '').replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function zip(files) {   // ملف ZIP دون ضغط، وهو ما يحتاجه xlsx
+  const T = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+  const enc = new TextEncoder(), out = [], dir = []; let at = 0, dl = 0;
+  const rec = (n, f) => { const v = new DataView(new ArrayBuffer(n)); f.forEach(([o, s, x]) => s === 2 ? v.setUint16(o, x, true) : v.setUint32(o, x, true)); return new Uint8Array(v.buffer); };
+  for (const [name, text] of files) {
+    const n = enc.encode(name), d = enc.encode(text); let c = ~0; for (const b of d) c = T[(c ^ b) & 255] ^ (c >>> 8); c = ~c >>> 0;
+    const h = rec(30, [[0, 4, 0x04034b50], [4, 2, 20], [6, 2, 0x800], [12, 2, 33], [14, 4, c], [18, 4, d.length], [22, 4, d.length], [26, 2, n.length]]);
+    const e = rec(46, [[0, 4, 0x02014b50], [4, 2, 20], [6, 2, 20], [8, 2, 0x800], [14, 2, 33], [16, 4, c], [20, 4, d.length], [24, 4, d.length], [28, 2, n.length], [42, 4, at]]);
+    out.push(h, n, d); dir.push(e, n); at += 30 + n.length + d.length; dl += 46 + n.length;
+  }
+  return new Blob([...out, ...dir, rec(22, [[0, 4, 0x06054b50], [8, 2, files.length], [10, 2, files.length], [12, 4, dl], [16, 4, at]])], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function xlsx(sheets) {   // sheets = [{ name, rows }]، والصف الأول عناوين
+  const col = i => (i > 25 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') + String.fromCharCode(65 + i % 26), used = new Set(), M = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', P = 'http://schemas.openxmlformats.org/package/2006', X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const names = sheets.map(s => { const b = s.name.replace(/[\[\]:*?\/\\]/g, ' ').replace(/^'+|'+$/g, '').trim() || 'عائلة'; let n = b.slice(0, 31), i = 2; while (used.has(n.toLowerCase())) n = b.slice(0, 27) + ' ' + i++; used.add(n.toLowerCase()); return n; });
+  const sheet = ({ rows }) => {
+    const w = rows[0].map((_, i) => Math.min(60, Math.max(8, ...rows.map(r => String(r[i] ?? '').length + 4))));
+    return `${X}<worksheet xmlns="${M}"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${w.map((n, i) => `<col min="${i + 1}" max="${i + 1}" width="${n}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.map((r, y) => `<row r="${y + 1}">${r.map((v, i) => v === '' || v == null ? '' : typeof v === 'number' ? `<c r="${col(i)}${y + 1}"><v>${v}</v></c>` : `<c r="${col(i)}${y + 1}" t="inlineStr"${y ? '' : ' s="1"'}><is><t xml:space="preserve">${xml(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData><autoFilter ref="A1:${col(rows[0].length - 1)}${rows.length}"/></worksheet>`;
+  };
+  return zip([
+    ['[Content_Types].xml', `${X}<Types xmlns="${P}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels', `${X}<Relationships xmlns="${P}/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets>${names.map((n, i) => `<sheet name="${xml(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `${X}<Relationships xmlns="${P}/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml', `${X}<styleSheet xmlns="${M}"><fonts count="2"><font><sz val="12"/><name val="Arial"/></font><font><b/><sz val="12"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3A5F"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf fontId="0" fillId="0" borderId="0" xfId="0"/><xf fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheet(s)])
+  ]);
+}
+/* يقرأ كل شيء من جديد. أي خطأ في القراءة يوقف التنزيل حتى لا تُحفظ نسخة ناقصة */
+async function backup() {
+  const get = async fn => await rpc(fn, { p_code: admin }) || [], all = {};
+  const [fl, sps, info, tel, joint] = await Promise.all([get('tree_admin_families'), get('tree_admin_spouses'), get('tree_admin_spouse_info'), get('tree_admin_contacts'), rpc('tree_joint', {}).then(x => x || [])]);
+  for (let from = 0; ; from += 1000) {
+    const r = await fetch(`${C.url}/rest/v1/people?select=id,name,g,parent,spouse,dead,ts,mother,photo,family&order=ts.asc,id.asc`, { headers: { ...H, Range: `${from}-${from + 999}`, 'Range-Unit': 'items' } });
+    if (!r.ok) throw new Error('تعذّر تحميل البيانات، حاول مرة أخرى.');
+    const rows = await r.json(); for (const p of rows) all[p.id] = { ...p, parent: p.parent || '', ts: Number(p.ts) };
+    if (rows.length < 1000) break;
+  }
+  const list = Object.values(all); if (!list.length) throw new Error('لم تصل أي أسماء، فلم يُحفظ الملف. حدّث الصفحة وحاول مرة أخرى.');
+  for (const r of sps) if (all[r.person_id]) all[r.person_id].spouse = r.spouse;
+  const phone = Object.fromEntries(tel.map(c => [c.person_id, c.phone])), second = Object.fromEntries(joint.map(j => [j.child, j.other]));
+  const fn = Object.fromEntries(fl.map(f => [f.id, f.name])), fname = i => fn[i] || 'غير محددة';
+  const keep = [people, KIN, ALL];
+  try {   // النسب يُحسب من البيانات الجديدة لكل العوائل، ثم تعود الصفحة كما كانت
+    people = {}; KIN = {}; ALL = all;
+    const kids = {}, seen = new Set(), rows = [];
+    for (const p of list) (kids[all[p.parent] ? p.parent : ''] ||= []).push(p);
+    const walk = (p, d) => {
+      if (seen.has(p.id)) return; seen.add(p.id);
+      const par = all[p.parent], o = all[second[p.id]]?.name || other(p), f = par?.g === 'f';
+      rows.push([p.family, [fname(p.family), d, p.name, lineage(p.id), p.g === 'f' ? 'أنثى' : 'ذكر', p.dead ? 'متوفى' : '', par ? (f ? o : par.name) : '', par ? (f ? par.name : o) : '', splitSp(spText(p)).join('، '), phone[p.id] ? '+' + phone[p.id] : '', p.photo ? 'نعم' : '', p.id, p.parent]]);
+      (kids[p.id] || []).forEach(k => walk(k, d + 1));
+    };
+    (kids[''] || []).forEach(p => walk(p, 1)); list.forEach(p => walk(p, 1));
+    const HD = ['العائلة', 'الجيل', 'الاسم', 'النسب الكامل', 'الجنس', 'الحالة', 'الأب', 'الأم', 'الزوج / الزوجة', 'الهاتف', 'له صورة', 'رقم السجل', 'رقم سجل الوالد'];
+    const order = [...fl.map(f => f.id), ...new Set(list.map(p => p.family).filter(i => !fn[i]))], of = i => rows.filter(r => r[0] === i).map(r => r[1]);
+    const pairs = list.flatMap(p => splitSp(p.spouse).map(x => {
+      const e = info.find(r => r.person_id === p.id && r.name === bare(x)), l = e && all[e.link];
+      return [fname(p.family), p.name, lineage(p.id), bare(x), l ? lineage(l.id) : e?.lin ? `${bare(x)} ${e.lin}` : '', EX.test(x) ? 'منفصلان' : '', RIP.test(x) ? 'متوفى' : '', p.id, l ? l.id : ''];
+    }));
+    const file = xlsx([
+      { name: 'ملخص', rows: [['العائلة', 'عدد الأفراد', 'التسجيل'], ...order.map(i => [fname(i), of(i).length, fl.find(f => f.id === i)?.open ? 'مفتوح' : 'مغلق']), ['المجموع', list.length, '']] },
+      { name: 'كل الأفراد', rows: [HD, ...order.flatMap(of)] },
+      { name: 'الأزواج', rows: [['العائلة', 'الاسم', 'النسب الكامل', 'الزوج / الزوجة', 'نسب الزوج / الزوجة', 'العلاقة', 'حالة الزوج / الزوجة', 'رقم السجل', 'رقم سجل الزوج / الزوجة'], ...pairs] },
+      ...order.filter(i => of(i).length).map(i => ({ name: fname(i), rows: [HD, ...of(i)] }))
+    ]);
+    // الخادم قد يقطع القوائم الطويلة عند ألف سطر، والعدد يُقارن بما يعلنه لكل عائلة
+    const short = [sps, info, tel, joint].some(l => l.length && l.length % 1000 === 0) || fl.some(f => Number(f.people) !== of(f.id).length);
+    return { file, n: list.length, f: order.length, short };
+  } finally { [people, KIN, ALL] = keep; }
+}
+$('xlGo').addEventListener('click', async () => {
+  $('xlGo').disabled = true; $('xlE').textContent = 'جارٍ تجهيز الملف…';
+  try {
+    const b = await backup(), d = new Date(), a = document.createElement('a'), u = URL.createObjectURL(b.file);
+    a.href = u; a.download = `family-tree-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.xlsx`;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+    $('xlE').textContent = `تم تجهيز الملف: ${b.n} فرد من ${b.f} عائلة.` + (b.short ? ' تنبيه: قد يكون الملف ناقصًا، فراجع الأعداد في ورقة «ملخص».' : '');
+  } catch (x) { $('xlE').textContent = /[\u0600-\u06FF]/.test(x.message) && !/الحفظ/.test(x.message) ? x.message : 'تعذّر تجهيز الملف — تأكد من الإنترنت وحاول مرة أخرى.'; }
+  finally { $('xlGo').disabled = false; }
+});
 
 /* boot */
 if (!C.url || !C.key) { $('msg').className = 'err'; $('msg').textContent = 'الصفحة غير مربوطة بقاعدة البيانات بعد: ضع رابط Supabase ومفتاحه في ملف config.js.'; }
